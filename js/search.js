@@ -195,17 +195,22 @@ placeInput.addEventListener('keydown', e=>{
   const n = placeList.length;
   if(e.key === 'ArrowDown' && n){ markActive((placeActive + 1) % n); e.preventDefault(); }
   else if(e.key === 'ArrowUp' && n){ markActive((placeActive - 1 + n) % n); e.preventDefault(); }
+  /* Enter on an emptied field means "done with that place": drop its label.
+     Checked before the hit list, which may still hold results from the text
+     that was just deleted (the search waits for typing to pause). */
+  else if(e.key === 'Enter' && !placeInput.value.trim()){ clearSearch(); e.preventDefault(); }
   else if(e.key === 'Enter' && n){ pickPlace(placeList[Math.max(0, placeActive)]); e.preventDefault(); }
-  else if(e.key === 'Escape'){
-    searchToken++;
-    placeInput.value = '';
-    showPlaces([]);
-    placeStatus.textContent = '';
-    clearPlaceMarker();
-  }
+  else if(e.key === 'Escape') clearSearch();
 });
+function clearSearch(){
+  searchToken++;
+  placeInput.value = '';
+  showPlaces([]);
+  placeStatus.textContent = '';
+  clearPlaceMarker();
+}
 /* The search input's own clear button fires "search" with an empty value. */
-placeInput.addEventListener('search', ()=>{ if(!placeInput.value){ runSearch(); clearPlaceMarker(); } });
+placeInput.addEventListener('search', ()=>{ if(!placeInput.value) clearSearch(); });
 placeHits.addEventListener('click', e=>{
   const li = e.target.closest('li');
   if(li) pickPlace(placeList[+li.dataset.i]);
