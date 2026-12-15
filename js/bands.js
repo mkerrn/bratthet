@@ -13,7 +13,7 @@ function newBand(min, max, color){
 }
 const DEFAULT_BANDS = [
   newBand(15, 20, '#86c06c'),
-  newBand(20, 29, '#3f8f4a')
+  newBand(20, 30, '#3f8f4a')
 ];
 let bands = JSON.parse(JSON.stringify(DEFAULT_BANDS));
 
@@ -203,5 +203,11 @@ bandsEl.addEventListener('click', e=>{
     renderBands();
   }
 });
-document.getElementById('addBand').onclick = ()=>{ bands.push(newBand(29, 90, '#d7301f')); renderBands(); };
+/* The first added class marks 30–35° in yellow; once something already covers
+   steeper than 30°, the next one marks 35° and up in red. */
+document.getElementById('addBand').onclick = ()=>{
+  const steep = bands.some(b => b.max > 30);
+  bands.push(steep ? newBand(35, 90, '#d7301f') : newBand(30, 35, '#f2c12e'));
+  renderBands();
+};
 renderBands();
