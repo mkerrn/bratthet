@@ -28,6 +28,18 @@
 .wind-dial .ray{stroke:#8fd0ff}
 .wind-dial .sun{fill:#8fd0ff}
 
+/* Place search under "Go to": the hit list drops below the field, inside the panel. */
+#placeBox{flex-wrap:wrap;margin-bottom:0}
+#placeSearch{flex:1;min-width:0;padding:5px 6px;font-size:12px;background:var(--panel-2);color:var(--text);
+  border:1px solid var(--line);border-radius:3px;color-scheme:dark}
+#placeHits{flex:1 0 100%;list-style:none;margin:0;padding:0;max-height:260px;overflow:auto;
+  border:1px solid var(--line);border-radius:3px;background:var(--panel-2)}
+#placeHits li{padding:5px 8px;cursor:pointer;border-top:1px solid var(--line);line-height:1.35}
+#placeHits li:first-child{border-top:none}
+#placeHits li:hover,#placeHits li.on{background:#264556}
+#placeHits b{display:block;font-weight:600;font-size:12.5px}
+#placeHits span{display:block;font-size:11px;color:var(--muted)}
+
 /* Danger scale: the five European levels, plus regions without a rating. */
 [hidden]{display:none !important}
 .dz-row{display:flex;align-items:center;gap:10px;margin-top:8px}
@@ -43,4 +55,6 @@
   #panel{left:12px;right:12px;width:auto}
   #panel.closed{left:auto;right:12px}
   #bottomLeft{bottom:20px;font-size:12px}
+  /* iOS zooms the page into any field under 16 px when it gets focus. */
+  #placeSearch{font-size:16px}
 }

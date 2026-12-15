@@ -363,6 +363,13 @@
           <option value="46.43,10.38,11">Ortler, IT</option>
         </select>
       </div>
+      <div class="row" id="placeBox">
+        <input type="search" id="placeSearch" placeholder="Search town, resort or peak…" autocomplete="off" spellcheck="false"
+               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="placeHits" aria-label="Search for a place">
+        <ul id="placeHits" role="listbox" hidden></ul>
+      </div>
+      <p class="live" id="placeStatus" aria-live="polite"></p>
+      <p class="note">Names come from Kartverket's place-name register in Norway and from OpenStreetMap (via Photon) everywhere. You can also type coordinates, like 61.63, 8.31. Cmd/Ctrl+K jumps to the search field.</p>
     </section>
 
     <section class="infobox">
@@ -421,6 +428,7 @@
 <script src="js/avalanche/data.js"></script>
 <script src="js/avalanche/layer.js"></script>
 <script src="js/terrain3d.js"></script>
+<script src="js/search.js"></script>
 <script src="js/controls.js"></script>
 </body>
 </html>

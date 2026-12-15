@@ -35,7 +35,7 @@ document.getElementById('heatOn').onchange = ()=> buildHeatmap();
 document.getElementById('jumpTo').onchange = e=>{
   if(!e.target.value) return;
   const [lat,lng,z] = e.target.value.split(',').map(Number);
-  map.setView([lat,lng], z);
+  goTo(lat, lng, z);
 };
 let baseChoice = 'auto';
 function setBase(key){
@@ -82,7 +82,8 @@ setTimeout(()=>{
 /* ---------- keyboard shortcuts ----------
    Cmd (Mac) or Ctrl (elsewhere) plus a letter shows or hides a layer. The
    letter is the layer's first letter, except where two layers would share
-   one. Cmd/Ctrl+3 switches between 2D and 3D, Cmd/Ctrl+L the layers panel.
+   one. Cmd/Ctrl+3 switches between 2D and 3D, Cmd/Ctrl+L the layers panel,
+   Cmd/Ctrl+K jumps to the place search.
    Some combinations belong to the browser or the OS and never reach the page
    (Cmd+W/Ctrl+W closes the tab, Cmd+H hides the browser on a Mac). */
 const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
@@ -98,6 +99,11 @@ document.addEventListener('keydown', e=>{
   if(k === '3'){
     e.preventDefault();
     if(!btn3d.disabled) btn3d.click();
+  } else if(k === 'k'){
+    e.preventDefault();
+    if(panel.classList.contains('closed')) document.getElementById('panelHead').click();
+    placeInput.focus();
+    placeInput.select();
   } else if(k === 'l'){
     e.preventDefault();
     document.getElementById('panelHead').click();
