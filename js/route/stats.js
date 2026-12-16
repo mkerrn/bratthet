@@ -50,7 +50,7 @@ function bandColorAt(p, i){
   const rec = bands.some(b=>b.fc) ? fcRecordAt(p.samples[i]) : null;
   for(const b of bands){
     const m = bandMatch(b, s, as, el, rec && rec.rec);
-    if(m) return m === true ? b.color : DANGER[m].c;
+    if(m) return m === true ? b.color : m > 0 ? DANGER[m].c : DANGER[-m].c + '73';   // faint outside the core zone
   }
   return null;
 }

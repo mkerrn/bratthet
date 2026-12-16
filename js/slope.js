@@ -53,6 +53,8 @@ async function demBlock(z,x,y){
   return blockFromTiles(await demParts(z,x,y));
 }
 
+/* Alpha for slopes outside the forecast's core zone: there, but quieter. */
+const FC_FAINT = 110;
 const SlopeLayer = L.GridLayer.extend({
   createTile: function(coords, done){
     const tile = document.createElement('canvas');
@@ -72,16 +74,20 @@ const SlopeLayer = L.GridLayer.extend({
       const dangerRgb = fr ? DANGER.map(x=>x && hexToRgb(x.c)) : null;
       for(let i=0;i<256*256;i++){
         const rec = fr && fr.idx[i] >= 0 ? fr.recs[fr.idx[i]] : null;
-        let c = null;
+        let c = null, a = 255;
         for(let j=0;j<bands.length;j++){
           const m = bandMatch(bands[j], sl[i], as[i], el[i], rec);
-          if(m){ c = m === true ? rgb[j] : dangerRgb[m]; break; }
+          if(!m) continue;
+          if(m === true) c = rgb[j];
+          else if(m > 0) c = dangerRgb[m];
+          else { c = dangerRgb[-m]; a = FC_FAINT; }   // outside the forecast's core zone
+          break;
         }
         if(!c) continue;
         img.data[i*4]   = c[0];
         img.data[i*4+1] = c[1];
         img.data[i*4+2] = c[2];
-        img.data[i*4+3] = 255;
+        img.data[i*4+3] = a;
       }
       wc.putImageData(img,0,0);
       const sw = 256/Math.pow(2,dz);

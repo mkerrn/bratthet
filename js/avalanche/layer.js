@@ -120,7 +120,8 @@ function elevText(o){
   return 'all elevations';
 }
 /* The avalanche problems of a region, one per line; the ones this slope
-   sits in are bold. here = {s, a, h} of the tapped cell, if known. */
+   sits in (blurry edges included, as on the map) are bold. here = {s, a, h}
+   of the tapped cell, if known. */
 function problemLines(rec, here){
   const zones = rec.problems.length ? rec.problems
     : rec.levels.filter(l=>l.asp != null).map(l=>Object.assign({name: 'Level ' + l.lvl}, l));
@@ -129,9 +130,20 @@ function problemLines(rec, here){
     const t = esc(p.name) + ' · ' + aspectRuns(p.asp) + ' · ' + elevText(p);
     if(seen.has(t)) return;               // am and pm often repeat each other
     seen.add(t);
-    out.push(here && problemHits(p, here.s, here.a, here.h) ? '<b>' + t + '</b>' : t);
+    out.push(here && zoneHits(p, here.s, here.a, here.h) ? '<b>' + t + '</b>' : t);
   });
   return out.length ? '<div class="sub">' + out.join('<br>') + '</div>' : '';
+}
+/* Where the tapped slope stands against the forecast, for steep ground. */
+function coreLine(rec, here){
+  if(!rec || !here) return '';
+  const fcb = bands.find(b=>b.fc);
+  if(here.s < (fcb ? fcb.min : 30)) return '';
+  const v = fcLevelAt(rec, here.s, here.a, here.h);
+  if(v > 0) return '<div class="sub">This slope is in the core zone the forecast names: level ' + v + ' applies.</div>';
+  if(v < 0) return '<div class="sub">This slope is outside the aspects and elevations named. Assume about level ' + (-v) +
+    ' here: the usual rule of thumb (SLF) is one level below the stated one, and it has exceptions. Not safe: avalanches still happen there, and level 1 is not zero.</div>';
+  return '';
 }
 /* One line under the slope readout. Names come from Varsom, or from the
    EAWS name list, which is fetched the first time it is needed. */
@@ -156,7 +168,7 @@ function forecastLine(ll, here){
     if(r.hi && r.lo && r.hi !== r.lo) head += ' · ' + r.hi + ' high, ' + r.lo + ' low';
   } else head = 'No rating ' + (date === TODAY ? 'today' : 'for ' + date) + ' · ' + esc(name);
   const text = r && r.text ? '<div class="sub">' + esc(r.text) + '</div>' : '';
-  return '<div class="fc">' + head + ' · ' + serviceLink(hit.s) + '</div>' + (rec ? problemLines(rec, here) : '') + text;
+  return '<div class="fc">' + head + ' · ' + serviceLink(hit.s) + '</div>' + (rec ? problemLines(rec, here) + coreLine(rec, here) : '') + text;
 }
 
 /* ----- which service to send people to, for the note at the bottom ----- */

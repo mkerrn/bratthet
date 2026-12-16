@@ -45,7 +45,8 @@ function altText(b){
 }
 function isFiltered(b){ return b.fc || b.aspFrom != null || b.elMin != null || b.elMax != null; }
 /* Does a cell fit a class? false, true, or for a forecast class the danger
-   level (1–5). The slope layer and the route profile both ask this, so they
+   level: 1–5 in the forecast's core zone, -1…-5 outside it (drawn faint; see
+   fcLevelAt). The slope layer and the route profile both ask this, so they
    always agree. fcRec is the forecast for the cell's region, or null. */
 function bandMatch(b, s, as, el, fcRec){
   if(s < b.min || s >= b.max) return false;

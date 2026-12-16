@@ -308,20 +308,47 @@ function loadDetails(id, date){
 /* What the readout and the map ask about a region: which level counts here,
    and which problems this slope sits in. */
 function aspectBit(deg){ return 1 << (Math.round(deg/45) % 8); }
-function inRange(o, el){ return (o.lo == null || el >= o.lo) && (o.hi == null || el <= o.hi); }
-function problemHits(p, slope, aspect, el){
-  return inRange(p, el) && (p.asp == null || slope < FLAT_BELOW || (p.asp & aspectBit(aspect)) !== 0);
+/* SLF: the stated level applies to steep slopes that fit both the aspects and
+   the elevations given (the core zone). Elsewhere the usual rule of thumb is
+   about one level lower, which is not safe: level 1 is not zero. The edges are
+   blurry, about one aspect sector and 200 m, so cells that close to the core
+   count as core. */
+const EDGE_M = 200;
+function widenAspects(m){ return m == null ? null : (m | (m<<1) | (m>>7) | (m>>1) | (m<<7)) & 255; }
+function nearElevation(o, el){
+  return (o.lo == null || el >= o.lo - EDGE_M) && (o.hi == null || el <= o.hi + EDGE_M);
 }
-/* 0 when the slope is outside every critical aspect/elevation the forecast
-   names, else the danger level for that elevation. With no problems listed
-   (Météo-France puts aspects on the levels instead) the levels that carry
-   aspects are the critical zones. */
+function zoneHits(z, slope, aspect, el){
+  if(!nearElevation(z, el)) return false;
+  if(z.asp == null || slope < FLAT_BELOW) return true;
+  if(z.aspW === undefined) z.aspW = widenAspects(z.asp);
+  return (z.aspW & aspectBit(aspect)) !== 0;
+}
+/* The highest level given for (about) this elevation, whatever the aspect. */
+function levelNear(rec, el){
+  let lvl = 0;
+  for(const l of rec.levels) if(nearElevation(l, el)) lvl = Math.max(lvl, l.lvl);
+  if(!lvl) for(const l of rec.levels) lvl = Math.max(lvl, l.lvl);
+  return Math.min(5, lvl);
+}
+/* The level for a cell: positive in the core zone, negative outside it (the
+   level to assume there), 0 when the forecast says nothing detailed. With no
+   problems listed (Météo-France puts aspects on the levels instead) the
+   levels that carry aspects are the core zones. Where a service rates an
+   elevation band on its own and no problem reaches it, that rating stands
+   as given rather than being lowered. */
 function fcLevelAt(rec, slope, aspect, el){
   if(!rec) return 0;
   const zones = rec.zones || (rec.zones = rec.problems.length ? rec.problems : rec.levels.filter(l=>l.asp != null));
-  if(!zones.some(z=>problemHits(z, slope, aspect, el))) return 0;
-  let lvl = 0;
-  for(const l of rec.levels) if(problemHits(l, slope, aspect, el)) lvl = Math.max(lvl, l.lvl);
-  if(!lvl) for(const l of rec.levels) lvl = Math.max(lvl, l.lvl);
-  return Math.min(5, lvl);
+  if(!zones.length) return 0;
+  if(zones.some(z=>zoneHits(z, slope, aspect, el))){
+    let lvl = 0;
+    for(const l of rec.levels) if(zoneHits(l, slope, aspect, el)) lvl = Math.max(lvl, l.lvl);
+    return Math.min(5, lvl || levelNear(rec, el));
+  }
+  const here = levelNear(rec, el);
+  if(!here) return 0;
+  const split = rec.levels.some(l=>l.lo != null || l.hi != null);
+  if(split && !zones.some(z=>nearElevation(z, el))) return -here;
+  return -Math.max(1, here - 1);
 }
