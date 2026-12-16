@@ -58,11 +58,12 @@ input[type=text]{
 .btn.primary{background:var(--snow);color:var(--ink);border-color:var(--snow);font-weight:600}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 
-/* Forecast class row: the five danger colours stand in for the colour picker. */
-.band.fc{grid-template-columns:44px 10px 44px 1fr 24px}
-.fc-chip{display:flex;align-items:center;gap:2px;height:24px;font-size:11px;color:var(--text)}
-.fc-chip i{width:10px;height:14px;border-radius:2px}
-.fc-chip b{margin-left:6px;font-weight:600}
+/* Forecast class row: the five danger colours stand in for the colour picker,
+   in the same column and size, and × stays in the last column. */
+.fc-chip{grid-column:4;display:flex;gap:2px;height:24px;padding:2px;box-sizing:border-box;
+  border:1px solid var(--line);border-radius:3px}
+.fc-chip i{flex:1;border-radius:2px}
+.band.fc button{grid-column:6}
 
 /* Layer order list: top row is drawn on top of the map. */
 #order{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:4px;overflow:hidden}

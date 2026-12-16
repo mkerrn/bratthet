@@ -163,7 +163,8 @@ function forecastLine(ll, here){
   if(r && r.max){
     const d = DANGER[Math.min(5, r.max)];
     const sub = rec && rec.sub === 'minus' ? '\u2212' : rec && rec.sub === 'plus' ? '+' : '';
-    head = '<span class="dz" style="background:' + d.c + (d.ink ? ';color:' + d.ink : '') + '">' + r.max + sub + '</span>' +
+    const subTitle = sub ? ' title="SLF intermediate level: the ' + (rec.sub === 'minus' ? 'lower' : 'upper') + ' part of level ' + r.max + '"' : '';
+    head = '<span class="dz"' + subTitle + ' style="background:' + d.c + (d.ink ? ';color:' + d.ink : '') + '">' + r.max + sub + '</span>' +
            d.n + ' · ' + esc(name);
     if(r.hi && r.lo && r.hi !== r.lo) head += ' · ' + r.hi + ' high, ' + r.lo + ' low';
   } else head = 'No rating ' + (date === TODAY ? 'today' : 'for ' + date) + ' · ' + esc(name);
