@@ -61,33 +61,26 @@ const SlopeLayer = L.GridLayer.extend({
     const dz = Math.max(0, coords.z - DEM_MAX_Z);
     const pz = coords.z - dz, px = coords.x >> dz, py = coords.y >> dz;
 
-    loadDem(pz, px, py).then(d=>{
+    /* A forecast class needs the region of every cell as well. */
+    const fc = bands.some(b=>b.fc) ? fcTile(pz, px, py).catch(()=>null) : null;
+    Promise.all([loadDem(pz, px, py), fc]).then(([d, fr])=>{
       const sl = d.slope, as = d.aspect, el = d.el;
       const work = document.createElement('canvas'); work.width = work.height = 256;
       const wc = work.getContext('2d');
       const img = wc.createImageData(256,256);
       const rgb = bands.map(b=>hexToRgb(b.color));
-      /* null means "no filter", so the common case skips the extra tests */
-      const spec = bands.map(b=>({
-        min:b.min, max:b.max,
-        asp: b.aspFrom == null ? null : {from:b.aspFrom, width:(b.aspTo - b.aspFrom + 360) % 360},
-        lo: b.elMin, hi: b.elMax
-      }));
+      const dangerRgb = fr ? DANGER.map(x=>x && hexToRgb(x.c)) : null;
       for(let i=0;i<256*256;i++){
-        const s = sl[i];
-        let k = -1;
-        for(let j=0;j<spec.length;j++){
-          const b = spec[j];
-          if(s < b.min || s >= b.max) continue;
-          if(b.lo != null && el[i] < b.lo) continue;
-          if(b.hi != null && el[i] > b.hi) continue;
-          if(b.asp && s >= FLAT_BELOW && (as[i] - b.asp.from + 360) % 360 > b.asp.width) continue;
-          k = j; break;
+        const rec = fr && fr.idx[i] >= 0 ? fr.recs[fr.idx[i]] : null;
+        let c = null;
+        for(let j=0;j<bands.length;j++){
+          const m = bandMatch(bands[j], sl[i], as[i], el[i], rec);
+          if(m){ c = m === true ? rgb[j] : dangerRgb[m]; break; }
         }
-        if(k<0) continue;
-        img.data[i*4]   = rgb[k][0];
-        img.data[i*4+1] = rgb[k][1];
-        img.data[i*4+2] = rgb[k][2];
+        if(!c) continue;
+        img.data[i*4]   = c[0];
+        img.data[i*4+1] = c[1];
+        img.data[i*4+2] = c[2];
         img.data[i*4+3] = 255;
       }
       wc.putImageData(img,0,0);

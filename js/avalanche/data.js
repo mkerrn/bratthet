@@ -103,11 +103,12 @@ function currentFeatures(fc){
 
 /* ----- downloads, each cached as a promise ----- */
 const regionCache = new Map(), outlineCache = new Map(), ratingCache = new Map();
+const regionFeats = new Map();   // service id -> features, once loaded
 let regionNames = null;
 function loadRegions(id){
   if(!regionCache.has(id)){
     regionCache.set(id, fetchJson(EAWS_REGIONS + 'micro-regions/' + id + '_micro-regions.geojson.json', 30000)
-      .then(currentFeatures)
+      .then(fc=>{ const f = currentFeatures(fc); regionFeats.set(id, f); return f; })
       .catch(err=>{ regionCache.delete(id); throw err; }));
   }
   return regionCache.get(id);
@@ -178,4 +179,149 @@ function loadRatings(id, date){
     ratingCache.set(key, p);
   }
   return ratingCache.get(key);
+}
+
+/* ---------- forecast details: where the danger is ----------
+   The ratings above give one number per region. The full bulletins also say
+   which aspects and elevations each avalanche problem sits on, and some split
+   the level by elevation. Each region becomes
+     {levels:[{lvl, lo, hi, asp}], problems:[{type, name, asp, lo, hi, loT, hiT}], sub}
+   where asp is a bit mask of the eight aspects (N = 1, clockwise; null = all),
+   lo/hi are metres (null = no limit) and loT/hiT keep words like "treeline".
+   Sources: Varsom's detail API for Norway, SLF's own CAAML API for
+   Switzerland (EAWS's copy is 5 MB), and the EAWS CAAML files for the rest. */
+const SLF_CAAML = 'https://aws.slf.ch/api/bulletin/caaml/en/json';
+const PROBLEM_NAMES = {
+  new_snow:'New snow', wind_slab:'Wind slab', persistent_weak_layers:'Persistent weak layer',
+  wet_snow:'Wet snow', gliding_snow:'Gliding snow', cornices:'Cornices'
+};
+/* These say "nothing in particular", so they never colour terrain. */
+const NOT_A_PROBLEM = new Set(['no_distinct_avalanche_problem', 'favourable_situation']);
+const ASPECT_BIT = {N:1, NE:2, E:4, SE:8, S:16, SW:32, W:64, NW:128};
+function aspectMask(list){
+  if(!Array.isArray(list) || !list.length) return null;
+  let m = 0;
+  list.forEach(a=>{ m |= ASPECT_BIT[String(a).toUpperCase()] || 0; });
+  return m && m !== 255 ? m : null;
+}
+function bound(v){
+  if(v == null || v === '') return {m:null, t:null};
+  const n = parseFloat(v);
+  return isNaN(n) ? {m:null, t:String(v)} : {m:n, t:null};
+}
+function caamlElevation(e){
+  const lo = bound(e && e.lowerBound), hi = bound(e && e.upperBound);
+  return {lo:lo.m || null, hi:hi.m, loT:lo.t, hiT:hi.t};   // a lower bound of 0 is no limit
+}
+function caamlDetails(j){
+  const out = new Map();
+  ((j && j.bulletins) || []).forEach(b=>{
+    const levels = (b.dangerRatings || []).map(d=>{
+      const e = caamlElevation(d.elevation);
+      return {lvl:levelOf(d.mainValue), lo:e.lo, hi:e.hi, loT:e.loT, hiT:e.hiT, asp:aspectMask(d.aspects)};
+    }).filter(l=>l.lvl > 0);
+    const problems = (b.avalancheProblems || []).filter(p=>p.problemType && !NOT_A_PROBLEM.has(p.problemType)).map(p=>{
+      const e = caamlElevation(p.elevation);
+      return {type:p.problemType, name:PROBLEM_NAMES[p.problemType] || p.problemType.replace(/_/g, ' '),
+              asp:aspectMask(p.aspects), lo:e.lo, hi:e.hi, loT:e.loT, hiT:e.hiT};
+    });
+    let sub = null;
+    (b.dangerRatings || []).forEach(d=>{
+      const s = d.customData && d.customData.CH && d.customData.CH.subdivision;
+      if(s === 'minus' || s === 'plus') sub = s;
+    });
+    (b.regions || []).forEach(r=>{
+      /* am/pm bulletins come as two entries for one region: keep both, so the
+         higher level and every problem count. */
+      const o = out.get(r.regionID);
+      if(o){ o.levels.push(...levels); o.problems.push(...problems); o.sub = o.sub || sub; }
+      else out.set(r.regionID, {levels:levels.slice(), problems:problems.slice(), sub});
+    });
+  });
+  return out;
+}
+/* Varsom: ValidExpositions is eight 0/1 characters from N clockwise.
+   ExposedHeightFill 1 = above H1, 2 = below H1, 3 = below H2 and above H1,
+   4 = between H2 and H1. A height of 0 means "from the sea". */
+async function varsomDetails(date){
+  const j = await fetchJson(VARSOM_API + 'RegionSummary/Detail/2/' + date + '/' + date, 30000);
+  const out = new Map();
+  (Array.isArray(j) ? j : []).forEach(r=>{
+    const list = r.AvalancheWarningList || [];
+    const w = list.find(x=>String(x.ValidFrom || '').slice(0,10) === date) || list[0];
+    if(!w) return;
+    const lvl = levelOf(w.DangerLevel);
+    const problems = [];
+    (w.AvalancheProblems || []).forEach(p=>{
+      const ex = String(p.ValidExpositions || '');
+      let asp = 0;
+      for(let k=0; k<8; k++) if(ex[k] === '1') asp |= 1<<k;
+      if(!asp) return;
+      const h1 = +p.ExposedHeight1 || null, h2 = +p.ExposedHeight2 || null;
+      const base = {type:'varsom-' + p.AvalancheProblemTypeId, name:p.AvalancheProblemTypeName || 'Avalanche problem',
+                    asp: asp === 255 ? null : asp, loT:null, hiT:null};
+      const fill = +p.ExposedHeightFill;
+      if(fill === 2) problems.push({...base, lo:null, hi:h1});
+      else if(fill === 3){
+        problems.push({...base, lo:h1, hi:null});
+        if(h2) problems.push({...base, lo:null, hi:h2});
+      }
+      else if(fill === 4) problems.push({...base, lo:h2, hi:h1});
+      else problems.push({...base, lo:h1, hi:null});
+    });
+    out.set('NO-' + (r.Id != null ? r.Id : w.RegionId),
+      {levels: lvl > 0 ? [{lvl, lo:null, hi:null, asp:null}] : [], problems, sub:null});
+  });
+  return out;
+}
+async function slfDetails(date){
+  const j = await fetchJson(SLF_CAAML + '?activeAt=' + date + 'T12:00:00Z', 30000);
+  /* Asked for a day it has no bulletin for yet, it hands back the latest one. */
+  const b = (j && j.bulletins) || [];
+  if(!b.length || !b.every(x=>String(x.validTime && x.validTime.endTime || '').slice(0,10) === date)) return new Map();
+  const m = caamlDetails(j);
+  /* In the morning SLF already serves tomorrow, due to be replaced by the
+     17:00 bulletin before it starts: say so rather than pass it off as final. */
+  m.provisional = b.some(x=>x.nextUpdate && x.validTime.startTime && x.nextUpdate <= x.validTime.startTime);
+  return m;
+}
+async function eawsDetails(id, date){
+  for(const base of [EAWS_STATIC + 'eaws_bulletins/' + date + '/', EAWS_STATIC + date + '/']){
+    try { return caamlDetails(await fetchJson(base + date + '-' + id + '.json', 30000)); }
+    catch(e){ /* not there, or not published */ }
+  }
+  return new Map();
+}
+const detailCache = new Map(), detailNow = new Map();   // promises, and what has arrived
+function loadDetails(id, date){
+  const key = id + '|' + date;
+  if(!detailCache.has(key)){
+    let p;
+    if(id === 'NO') p = varsomDetails(date).then(m=>m.size ? m : eawsDetails('NO', date)).catch(()=>eawsDetails('NO', date));
+    else if(id === 'CH') p = slfDetails(date).catch(()=>new Map());
+    else p = eawsDetails(id, date);
+    p = p.catch(()=>new Map()).then(m=>{ detailNow.set(key, m); return m; });
+    detailCache.set(key, p);
+  }
+  return detailCache.get(key);
+}
+/* What the readout and the map ask about a region: which level counts here,
+   and which problems this slope sits in. */
+function aspectBit(deg){ return 1 << (Math.round(deg/45) % 8); }
+function inRange(o, el){ return (o.lo == null || el >= o.lo) && (o.hi == null || el <= o.hi); }
+function problemHits(p, slope, aspect, el){
+  return inRange(p, el) && (p.asp == null || slope < FLAT_BELOW || (p.asp & aspectBit(aspect)) !== 0);
+}
+/* 0 when the slope is outside every critical aspect/elevation the forecast
+   names, else the danger level for that elevation. With no problems listed
+   (Météo-France puts aspects on the levels instead) the levels that carry
+   aspects are the critical zones. */
+function fcLevelAt(rec, slope, aspect, el){
+  if(!rec) return 0;
+  const zones = rec.zones || (rec.zones = rec.problems.length ? rec.problems : rec.levels.filter(l=>l.asp != null));
+  if(!zones.some(z=>problemHits(z, slope, aspect, el))) return 0;
+  let lvl = 0;
+  for(const l of rec.levels) if(problemHits(l, slope, aspect, el)) lvl = Math.max(lvl, l.lvl);
+  if(!lvl) for(const l of rec.levels) lvl = Math.max(lvl, l.lvl);
+  return Math.min(5, lvl);
 }

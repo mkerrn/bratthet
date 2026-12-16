@@ -103,12 +103,15 @@
       <h2 data-layer="slope">Angle classes</h2>
       <input type="checkbox" id="slopeOn" checked hidden>
       <div id="bands"></div>
+      <div class="live" id="fcStatus" aria-live="polite"></div>
       <div class="actions">
         <button class="btn" id="addBand">Add class</button>
+        <button class="btn" id="addFcBand">Add forecast class</button>
         <button class="btn primary" id="apply">Redraw map</button>
       </div>
       <input type="range" id="slopeOpacity" min="0" max="100" value="65" aria-label="Angle class strength">
       <p class="note">The cogwheel on a class limits it to the directions a slope faces and an altitude range. Where classes overlap, the first one that matches colours the ground, so you can give the same angles different colours by direction. Ground under 3° counts as every direction.</p>
+      <p class="note">A forecast class takes its directions and altitudes from today's (or tomorrow's) avalanche forecast: it colours slopes in its angle range that face the aspects and lie at the elevations the forecast gives for its avalanche problems, in the danger level's colour. The forecast is written for a whole region, not for single slopes. Ground the forecast class leaves uncoloured is not safe: avalanches also happen outside the aspects and elevations named, and the problems' wording in the full forecast matters more than the colours. Tap the map to see the problems for that region, with those that fit the tapped slope in bold. The level can change during the day; the colour shows the highest.</p>
     </section>
 
     <section>
@@ -427,6 +430,7 @@
 <script src="js/snow.js"></script>
 <script src="js/avalanche/data.js"></script>
 <script src="js/avalanche/layer.js"></script>
+<script src="js/avalanche/fcclass.js"></script>
 <script src="js/terrain3d.js"></script>
 <script src="js/search.js"></script>
 <script src="js/controls.js"></script>

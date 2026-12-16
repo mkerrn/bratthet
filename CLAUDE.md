@@ -29,7 +29,7 @@ Bratthet is a static GitHub Pages site (a Leaflet map for planning ski tours). I
 | `css/controls.css` | Selects, date input, status lines, danger legend, **phone `@media` rules** |
 | `js/config.js` | `FRIENDS` (friends mode: `?friends` once per device; the plain link is the public site without the Strava heatmap and Esri imagery, and with a disclaimer pop-up) and `HEATMAP_URL` (empty string hides the heatmap entirely) |
 | `js/util.js` | `isoDay`, `addDays`, `TODAY`, `niceDate`, `esc`, `debounce`, `fetchJson` |
-| `js/bands.js` | Slope angle classes (`DEFAULT_BANDS`, `bands`) and their editor UI with the aspect dial |
+| `js/bands.js` | Slope angle classes (`DEFAULT_BANDS`, `bands`), `bandMatch` (shared by the slope layer and the route profile), their editor UI with the aspect dial, and the forecast class row |
 | `js/map.js` | Base maps (`bases`: Kartverket, OpenTopoMap, swisstopo, IGN, basemap.at), the `map` object, layer panes, `LAYER_GROUPS`, `LAYER_TOGGLES`, layer-order list |
 | `js/steepness.js` | Official steepness layers (NVE/swisstopo/IGN), `REGIONS` (which base map and steepness layer each area gets) |
 | `js/heatmap.js` | Strava heatmap, detecting how far it zooms |
@@ -53,6 +53,7 @@ Bratthet is a static GitHub Pages site (a Leaflet map for planning ski tours). I
 | `js/locate.js` | GPS position, accuracy circle, compass heading ray |
 | `js/snow.js` | UTM33 conversion, seNorge layer, `SNOW_SOURCES` (seNorge, MODIS, Sentinel…), date stepper |
 | `js/avalanche/data.js` | `SERVICES` (every forecast service: link, bbox, EAWS or not), geometry helpers, fetching and caching regions/ratings (EAWS + Varsom) |
+| `js/avalanche/fcclass.js` | The forecast angle class: `fcTile` (forecast region per cell, regions clipped to the tile), `fcRecordAt`, the `#fcStatus` line. The details it colours by (`loadDetails`, `fcLevelAt`) are in `data.js`: Varsom's detail API, SLF's own CAAML API (`activeAt`) and the EAWS CAAML files |
 | `js/avalanche/layer.js` | Danger-level map layer, forecast line in the readout, "which service" link |
 | `js/terrain3d.js` | 3D view: a MapLibre GL map over the Leaflet one, draping the current base map on the terrarium DEM; `sync3dBase` is called from `setBase`. Computed layers (`GRID3D`) reach 3D through a `bratthet://` tile protocol that calls their Leaflet `createTile`; call `changed3d(layer)` after repainting one in 2D |
 | `js/search.js` | Place search under "Go to" (Kartverket place names + Photon/OpenStreetMap, coordinates), `goTo` that moves both the 2D and 3D map |

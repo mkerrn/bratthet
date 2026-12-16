@@ -56,7 +56,13 @@ input[type=text]{
 }
 .btn:hover{background:#264556}
 .btn.primary{background:var(--snow);color:var(--ink);border-color:var(--snow);font-weight:600}
-.actions{display:flex;gap:8px;margin-top:10px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+
+/* Forecast class row: the five danger colours stand in for the colour picker. */
+.band.fc{grid-template-columns:44px 10px 44px 1fr 24px}
+.fc-chip{display:flex;align-items:center;gap:2px;height:24px;font-size:11px;color:var(--text)}
+.fc-chip i{width:10px;height:14px;border-radius:2px}
+.fc-chip b{margin-left:6px;font-weight:600}
 
 /* Layer order list: top row is drawn on top of the map. */
 #order{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:4px;overflow:hidden}

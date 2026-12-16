@@ -47,15 +47,10 @@ function groundColor(s){
    first class in the list whose angle, direction and altitude all fit. */
 function bandColorAt(p, i){
   const s = p.ground[i], el = p.ele[i], as = p.aspect[i];
+  const rec = bands.some(b=>b.fc) ? fcRecordAt(p.samples[i]) : null;
   for(const b of bands){
-    if(s < b.min || s >= b.max) continue;
-    if(b.elMin != null && el < b.elMin) continue;
-    if(b.elMax != null && el > b.elMax) continue;
-    if(b.aspFrom != null && s >= FLAT_BELOW){
-      const width = (b.aspTo - b.aspFrom + 360) % 360;
-      if((as - b.aspFrom + 360) % 360 > width) continue;
-    }
-    return b.color;
+    const m = bandMatch(b, s, as, el, rec && rec.rec);
+    if(m) return m === true ? b.color : DANGER[m].c;
   }
   return null;
 }
@@ -74,8 +69,9 @@ function renderProfileKey(){
   if(profileColorMode === 'bands'){
     profileKeyEl.title = 'Colour under the curve: your slope classes, with their direction and altitude filters';
     profileKeyEl.innerHTML = bands.map(b=>
-      '<span style="background:' + b.color + ';color:' + inkFor(b.color) + '" title="' +
-      esc(aspectText(b) + ' · ' + altText(b)) + '">' + b.min + '–' + b.max + '°' +
+      '<span style="background:' + (b.fc ? 'linear-gradient(90deg,#ffff00,#ff9900,#ff0000)' : b.color) +
+      ';color:' + (b.fc ? '#111' : inkFor(b.color)) + '" title="' +
+      esc(summary(b)) + '">' + (b.fc ? 'Fc ' : '') + b.min + '–' + b.max + '°' +
       (isFiltered(b) ? '*' : '') + '</span>').join('');
   } else {
     profileKeyEl.title = 'Colour under the curve: steepness of the ground the line crosses';

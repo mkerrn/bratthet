@@ -87,14 +87,13 @@ dangerOn.onchange = refreshDanger;
 document.getElementById('dangerDay').onchange = ()=>{ if(!dangerOn.checked) dangerOn.checked = true; refreshDanger(); };
 document.getElementById('dangerOpacity').oninput = restyleDanger;
 
-/* Region under a point, from whatever geometry is already loaded. */
+/* Region under a point, from whatever geometry is already loaded (by this
+   layer or by a forecast class). */
 function loadedRegionAt(ll){
   for(const s of SERVICES_FINE_FIRST){
-    if(!boxHas(s.bbox, ll) || !dangerState.layers.has(s.id)) continue;
-    const lyr = dangerState.layers.get(s.id);
-    for(const l of lyr.getLayers()){
-      const f = l.feature;
-      if(f && f.box && boxHas(f.box, ll) && geomHas(f.geometry, ll)) return {s, f};
+    if(!boxHas(s.bbox, ll) || !regionFeats.has(s.id)) continue;
+    for(const f of regionFeats.get(s.id)){
+      if(f.box && boxHas(f.box, ll) && geomHas(f.geometry, ll)) return {s, f};
     }
   }
   return null;
@@ -102,25 +101,62 @@ function loadedRegionAt(ll){
 function serviceLink(s){
   return '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.name) + '</a>';
 }
+/* "NW–E", "S", "all aspects": runs of neighbouring aspects in a bit mask. */
+function aspectRuns(m){
+  if(m == null) return 'all aspects';
+  const on = k=>(m >> ((k+8) % 8)) & 1, runs = [];
+  for(let k=0; k<8; k++){
+    if(!on(k) || on(k-1)) continue;
+    let e = k; while(on(e+1) && e < k+7) e++;
+    runs.push(e === k ? COMPASS[k] : COMPASS[k] + '–' + COMPASS[e % 8]);
+  }
+  return runs.join(', ');
+}
+function elevText(o){
+  const lo = o.lo != null ? o.lo + ' m' : o.loT, hi = o.hi != null ? o.hi + ' m' : o.hiT;
+  if(lo && hi) return lo + '–' + hi;
+  if(lo) return 'above ' + lo;
+  if(hi) return 'below ' + hi;
+  return 'all elevations';
+}
+/* The avalanche problems of a region, one per line; the ones this slope
+   sits in are bold. here = {s, a, h} of the tapped cell, if known. */
+function problemLines(rec, here){
+  const zones = rec.problems.length ? rec.problems
+    : rec.levels.filter(l=>l.asp != null).map(l=>Object.assign({name: 'Level ' + l.lvl}, l));
+  const seen = new Set(), out = [];
+  zones.forEach(p=>{
+    const t = esc(p.name) + ' · ' + aspectRuns(p.asp) + ' · ' + elevText(p);
+    if(seen.has(t)) return;               // am and pm often repeat each other
+    seen.add(t);
+    out.push(here && problemHits(p, here.s, here.a, here.h) ? '<b>' + t + '</b>' : t);
+  });
+  return out.length ? '<div class="sub">' + out.join('<br>') + '</div>' : '';
+}
 /* One line under the slope readout. Names come from Varsom, or from the
    EAWS name list, which is fetched the first time it is needed. */
 let namesNow = {};
 function ensureNames(){ loadNames().then(n=>{ namesNow = (n && typeof n === 'object') ? n : {}; }); }
-function forecastLine(ll){
-  if(!dangerOn.checked) return '';
+function forecastLine(ll, here){
+  if(!dangerOn.checked && !hasFcBand()) return '';
   const hit = loadedRegionAt(ll);
   if(!hit) return '';
-  const rid = hit.f.properties.id, r = ratingFor(hit.s.id, rid);
+  const date = fcDate();
+  const rid = hit.f.properties.id, det = detailNow.get(hit.s.id + '|' + date);
+  const rec = det ? det.get(rid) : null;
+  let r = dangerState.ratings.has(hit.s.id + '|' + date) ? ratingFor(hit.s.id, rid) : null;
+  if(!(r && r.max) && rec && rec.levels.length) r = {max: Math.max(...rec.levels.map(l=>l.lvl))};
   const name = (r && r.name) || namesNow[rid] || rid;
   let head;
   if(r && r.max){
     const d = DANGER[Math.min(5, r.max)];
-    head = '<span class="dz" style="background:' + d.c + (d.ink ? ';color:' + d.ink : '') + '">' + r.max + '</span>' +
+    const sub = rec && rec.sub === 'minus' ? '\u2212' : rec && rec.sub === 'plus' ? '+' : '';
+    head = '<span class="dz" style="background:' + d.c + (d.ink ? ';color:' + d.ink : '') + '">' + r.max + sub + '</span>' +
            d.n + ' · ' + esc(name);
     if(r.hi && r.lo && r.hi !== r.lo) head += ' · ' + r.hi + ' high, ' + r.lo + ' low';
-  } else head = 'No rating ' + (dangerState.date === TODAY ? 'today' : 'for ' + dangerState.date) + ' · ' + esc(name);
+  } else head = 'No rating ' + (date === TODAY ? 'today' : 'for ' + date) + ' · ' + esc(name);
   const text = r && r.text ? '<div class="sub">' + esc(r.text) + '</div>' : '';
-  return '<div class="fc">' + head + ' · ' + serviceLink(hit.s) + '</div>' + text;
+  return '<div class="fc">' + head + ' · ' + serviceLink(hit.s) + '</div>' + (rec ? problemLines(rec, here) : '') + text;
 }
 
 /* ----- which service to send people to, for the note at the bottom ----- */

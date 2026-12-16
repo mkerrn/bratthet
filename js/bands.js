@@ -2,7 +2,10 @@
 /* Each class is an angle range plus optional filters:
    aspFrom / aspTo: the slope must face somewhere clockwise from aspFrom to
                     aspTo, in compass degrees (both null = any direction),
-   elMin / elMax:   altitude limits in metres (null = no limit). */
+   elMin / elMax:   altitude limits in metres (null = no limit).
+   A forecast class (fc: true) has no colour or filters of its own: it takes
+   the aspects and elevations of the avalanche problems in the forecast for
+   the region, and the danger colour (see js/avalanche/fcclass.js). */
 const COMPASS = ['N','NE','E','SE','S','SW','W','NW'];
 const COMPASS16 = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
 const FLAT_BELOW = 3;          // degrees; below this, aspect is just noise
@@ -11,6 +14,7 @@ function newBand(min, max, color){
   return {min:min, max:max, color:color, aspFrom:null, aspTo:null, elMin:null, elMax:null,
           open:false, pick:null};   // pick: start of a range being chosen on the dial
 }
+function newFcBand(){ return Object.assign(newBand(30, 90, '#ff9900'), {fc:true}); }
 const DEFAULT_BANDS = [
   newBand(15, 20, '#86c06c'),
   newBand(20, 30, '#3f8f4a')
@@ -39,8 +43,22 @@ function altText(b){
   if(b.elMin == null) return 'below ' + b.elMax + ' m';
   return b.elMin + '–' + b.elMax + ' m';
 }
-function isFiltered(b){ return b.aspFrom != null || b.elMin != null || b.elMax != null; }
-function summary(b){ return aspectText(b) + ' · ' + altText(b); }
+function isFiltered(b){ return b.fc || b.aspFrom != null || b.elMin != null || b.elMax != null; }
+/* Does a cell fit a class? false, true, or for a forecast class the danger
+   level (1–5). The slope layer and the route profile both ask this, so they
+   always agree. fcRec is the forecast for the cell's region, or null. */
+function bandMatch(b, s, as, el, fcRec){
+  if(s < b.min || s >= b.max) return false;
+  if(b.fc) return fcRec ? (fcLevelAt(fcRec, s, as, el) || false) : false;
+  if(b.elMin != null && el < b.elMin) return false;
+  if(b.elMax != null && el > b.elMax) return false;
+  if(b.aspFrom != null && s >= FLAT_BELOW && (as - b.aspFrom + 360) % 360 > (b.aspTo - b.aspFrom + 360) % 360) return false;
+  return true;
+}
+function summary(b){ return b.fc ? 'Aspects and elevations from the avalanche forecast' : aspectText(b) + ' · ' + altText(b); }
+const FC_CHIP = '<span class="fc-chip" title="Danger colour from the avalanche forecast">' +
+  '<i style="background:#ccff66"></i><i style="background:#ffff00"></i><i style="background:#ff9900"></i>' +
+  '<i style="background:#ff0000"></i><i style="background:#6b0000"></i><b>Forecast</b></span>';
 const COG_SVG = '<svg viewBox="-12 -12 24 24" width="15" height="15" aria-hidden="true">' +
   '<circle r="8.5" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="3.34 3.34"/>' +
   '<circle r="6" fill="none" stroke="currentColor" stroke-width="3"/></svg>';
@@ -83,6 +101,7 @@ function dialSvg(i){
 function paintBand(i, hover, syncInputs){
   const wrap = bandsEl.children[i]; if(!wrap) return;
   const b = bands[i];
+  if(b.fc) return;
   const tg = wrap.querySelector('.bf-toggle');
   tg.title = 'Direction and altitude: ' + summary(b);
   tg.classList.toggle('active', isFiltered(b));
@@ -127,11 +146,17 @@ function renderBands(){
   bands.forEach((b,i)=>{
     const wrap = document.createElement('div');
     wrap.className = 'bandWrap';
-    let html =
-      '<div class="band">' +
+    const angles =
       '<input type="number" min="0" max="90" step="1" value="'+b.min+'" data-k="min" data-i="'+i+'" aria-label="Lowest angle">' +
       '<div class="dash">–</div>' +
-      '<input type="number" min="0" max="90" step="1" value="'+b.max+'" data-k="max" data-i="'+i+'" aria-label="Highest angle">' +
+      '<input type="number" min="0" max="90" step="1" value="'+b.max+'" data-k="max" data-i="'+i+'" aria-label="Highest angle">';
+    if(b.fc){
+      wrap.innerHTML = '<div class="band fc">' + angles + FC_CHIP + '<button title="Remove" data-del="'+i+'">×</button></div>';
+      bandsEl.appendChild(wrap);
+      return;
+    }
+    let html =
+      '<div class="band">' + angles +
       '<input type="color" value="'+b.color+'" data-k="color" data-i="'+i+'" aria-label="Colour">' +
       '<button type="button" class="bf-toggle'+(b.open ? ' open' : '')+'" data-toggle="'+i+'" aria-expanded="'+b.open+'" aria-label="Direction and altitude">' + COG_SVG + '</button>' +
       '<button title="Remove" data-del="'+i+'">×</button>' +
@@ -156,6 +181,7 @@ function renderBands(){
     bandsEl.appendChild(wrap);
     paintBand(i, null, true);
   });
+  addFcBtn.hidden = bands.some(b=>b.fc);
 }
 bandsEl.addEventListener('input', e=>{
   const t = e.target, i = +t.dataset.i, k = t.dataset.k;
@@ -195,7 +221,12 @@ bandsEl.addEventListener('click', e=>{
   }
   const t = e.target.closest('button'); if(!t) return;
   const d = t.dataset;
-  if(d.del !== undefined){ bands.splice(+d.del,1); renderBands(); return; }
+  if(d.del !== undefined){
+    const fc = bands[+d.del].fc;
+    bands.splice(+d.del,1); renderBands();
+    if(fc) document.getElementById('apply').click();   // nothing else would clear it from the map
+    return;
+  }
   if(d.toggle !== undefined){
     const b = bands[+d.toggle];
     b.open = !b.open;
@@ -209,5 +240,14 @@ document.getElementById('addBand').onclick = ()=>{
   const steep = bands.some(b => b.max > 30);
   bands.push(steep ? newBand(35, 90, '#d7301f') : newBand(30, 35, '#f2c12e'));
   renderBands();
+};
+/* The forecast class goes first, so where the forecast names no problem the
+   ordinary classes still show. It redraws at once: the point is to see it. */
+const addFcBtn = document.getElementById('addFcBand');
+addFcBtn.onclick = ()=>{
+  if(bands.some(b=>b.fc)) return;
+  bands.unshift(newFcBand());
+  renderBands();
+  document.getElementById('apply').click();
 };
 renderBands();

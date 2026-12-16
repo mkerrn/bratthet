@@ -7,6 +7,7 @@ document.getElementById('infoOn').onchange = e=>{
 document.getElementById('apply').onclick = ()=>{
   slope.redraw();
   changed3d(slope);
+  refreshFc();
   renderProfileKey();
   renderProfile();
   detectedZ = null;
