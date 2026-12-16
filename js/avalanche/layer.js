@@ -130,16 +130,18 @@ function problemLines(rec, here){
     const t = esc(p.name) + ' · ' + aspectRuns(p.asp) + ' · ' + elevText(p);
     if(seen.has(t)) return;               // am and pm often repeat each other
     seen.add(t);
-    out.push(here && zoneHits(p, here.s, here.a, here.h) ? '<b>' + t + '</b>' : t);
+    out.push(here && zoneHits(p, here.s, here.a, here.h, fcEdges()) ? '<b>' + t + '</b>' : t);
   });
   return out.length ? '<div class="sub">' + out.join('<br>') + '</div>' : '';
 }
+/* The forecast class's choice of edges, or both on when there is none. */
+function fcEdges(){ const b = bands.find(x=>x.fc); return b ? b.edges : EDGES_ON; }
 /* Where the tapped slope stands against the forecast, for steep ground. */
 function coreLine(rec, here){
   if(!rec || !here) return '';
   const fcb = bands.find(b=>b.fc);
   if(here.s < (fcb ? fcb.min : 30)) return '';
-  const v = fcLevelAt(rec, here.s, here.a, here.h);
+  const v = fcLevelAt(rec, here.s, here.a, here.h, fcEdges());
   if(v > 0) return '<div class="sub">This slope is in the core zone the forecast names: level ' + v + ' applies.</div>';
   if(v < 0) return '<div class="sub">This slope is outside the aspects and elevations named. Assume about level ' + (-v) +
     ' here: the usual rule of thumb (SLF) is one level below the stated one, and it has exceptions. Not safe: avalanches still happen there, and level 1 is not zero.</div>';

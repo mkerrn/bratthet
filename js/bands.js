@@ -14,7 +14,9 @@ function newBand(min, max, color){
   return {min:min, max:max, color:color, aspFrom:null, aspTo:null, elMin:null, elMax:null,
           open:false, pick:null};   // pick: start of a range being chosen on the dial
 }
-function newFcBand(){ return Object.assign(newBand(30, 90, '#ff9900'), {fc:true}); }
+/* edges: whether SLF's blurry edges of the core zone (±200 m, the next
+   direction round) count as core. */
+function newFcBand(){ return Object.assign(newBand(30, 90, '#ff9900'), {fc:true, edges:{el:true, asp:true}}); }
 const DEFAULT_BANDS = [
   newBand(15, 20, '#86c06c'),
   newBand(20, 30, '#3f8f4a')
@@ -50,7 +52,7 @@ function isFiltered(b){ return b.fc || b.aspFrom != null || b.elMin != null || b
    always agree. fcRec is the forecast for the cell's region, or null. */
 function bandMatch(b, s, as, el, fcRec){
   if(s < b.min || s >= b.max) return false;
-  if(b.fc) return fcRec ? (fcLevelAt(fcRec, s, as, el) || false) : false;
+  if(b.fc) return fcRec ? (fcLevelAt(fcRec, s, as, el, b.edges) || false) : false;
   if(b.elMin != null && el < b.elMin) return false;
   if(b.elMax != null && el > b.elMax) return false;
   if(b.aspFrom != null && s >= FLAT_BELOW && (as - b.aspFrom + 360) % 360 > (b.aspTo - b.aspFrom + 360) % 360) return false;
@@ -152,7 +154,17 @@ function renderBands(){
       '<div class="dash">–</div>' +
       '<input type="number" min="0" max="90" step="1" value="'+b.max+'" data-k="max" data-i="'+i+'" aria-label="Highest angle">';
     if(b.fc){
-      wrap.innerHTML = '<div class="band fc">' + angles + FC_CHIP + '<button title="Remove" data-del="'+i+'">×</button></div>';
+      const on = b.edges.el || b.edges.asp;
+      let html = '<div class="band fc">' + angles + FC_CHIP +
+        '<button type="button" class="bf-toggle'+(b.open ? ' open' : '')+(on ? ' active' : '')+'" data-toggle="'+i+'" aria-expanded="'+b.open+'" aria-label="Edges of the core zone" title="Edges of the core zone">' + COG_SVG + '</button>' +
+        '<button title="Remove" data-del="'+i+'">×</button></div>';
+      if(b.open){
+        html += '<div class="fc-edit">' +
+          '<label><input type="checkbox" data-edge="el" data-i="'+i+'"'+(b.edges.el ? ' checked' : '')+'>Count 200 m above and below the elevations named as core</label>' +
+          '<label><input type="checkbox" data-edge="asp" data-i="'+i+'"'+(b.edges.asp ? ' checked' : '')+'>Count the next direction round from the aspects named as core</label>' +
+          '<p>SLF describes these edges of the core zone as a transition where either level can apply. On is the cautious choice.</p></div>';
+      }
+      wrap.innerHTML = html;
       bandsEl.appendChild(wrap);
       return;
     }
@@ -186,6 +198,12 @@ function renderBands(){
 }
 bandsEl.addEventListener('input', e=>{
   const t = e.target, i = +t.dataset.i, k = t.dataset.k;
+  if(t.dataset.edge){
+    bands[i].edges[t.dataset.edge] = t.checked;
+    bandsEl.children[i].querySelector('.bf-toggle').classList.toggle('active', bands[i].edges.el || bands[i].edges.asp);
+    document.getElementById('apply').click();     // a switch: show it at once
+    return;
+  }
   if(k===undefined) return;
   const b = bands[i];
   if(k==='color') b[k] = t.value;

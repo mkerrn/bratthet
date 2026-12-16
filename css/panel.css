@@ -63,7 +63,12 @@ input[type=text]{
 .fc-chip{grid-column:4;display:flex;gap:2px;height:24px;padding:2px;box-sizing:border-box;
   border:1px solid var(--line);border-radius:3px}
 .fc-chip i{flex:1;border-radius:2px}
-.band.fc button{grid-column:6}
+.band.fc button[data-del]{grid-column:6}
+.fc-edit{margin:4px 0 8px;padding:8px 10px;background:var(--panel-2);border:1px solid var(--line);border-radius:4px;font-size:12px}
+.fc-edit label{display:flex;gap:8px;align-items:flex-start;line-height:1.35}
+.fc-edit label + label{margin-top:6px}
+.fc-edit input{margin:2px 0 0;flex:none}
+.fc-edit p{margin:8px 0 0;color:var(--muted);font-size:11px;line-height:1.4}
 
 /* Layer order list: top row is drawn on top of the map. */
 #order{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:4px;overflow:hidden}

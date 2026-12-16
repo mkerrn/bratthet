@@ -312,22 +312,27 @@ function aspectBit(deg){ return 1 << (Math.round(deg/45) % 8); }
    the elevations given (the core zone). Elsewhere the usual rule of thumb is
    about one level lower, which is not safe: level 1 is not zero. The edges are
    blurry, about one aspect sector and 200 m, so cells that close to the core
-   count as core. */
+   count as core.
+   Each edge can be switched off on the forecast class (its cogwheel):
+   edges = {el: true/false, asp: true/false}. */
 const EDGE_M = 200;
+const EDGES_ON = {el:true, asp:true};
 function widenAspects(m){ return m == null ? null : (m | (m<<1) | (m>>7) | (m>>1) | (m<<7)) & 255; }
-function nearElevation(o, el){
-  return (o.lo == null || el >= o.lo - EDGE_M) && (o.hi == null || el <= o.hi + EDGE_M);
+function nearElevation(o, el, edges){
+  const m = (edges || EDGES_ON).el ? EDGE_M : 0;
+  return (o.lo == null || el >= o.lo - m) && (o.hi == null || el <= o.hi + m);
 }
-function zoneHits(z, slope, aspect, el){
-  if(!nearElevation(z, el)) return false;
+function zoneHits(z, slope, aspect, el, edges){
+  if(!nearElevation(z, el, edges)) return false;
   if(z.asp == null || slope < FLAT_BELOW) return true;
+  if(!(edges || EDGES_ON).asp) return (z.asp & aspectBit(aspect)) !== 0;
   if(z.aspW === undefined) z.aspW = widenAspects(z.asp);
   return (z.aspW & aspectBit(aspect)) !== 0;
 }
 /* The highest level given for (about) this elevation, whatever the aspect. */
-function levelNear(rec, el){
+function levelNear(rec, el, edges){
   let lvl = 0;
-  for(const l of rec.levels) if(nearElevation(l, el)) lvl = Math.max(lvl, l.lvl);
+  for(const l of rec.levels) if(nearElevation(l, el, edges)) lvl = Math.max(lvl, l.lvl);
   if(!lvl) for(const l of rec.levels) lvl = Math.max(lvl, l.lvl);
   return Math.min(5, lvl);
 }
@@ -337,18 +342,18 @@ function levelNear(rec, el){
    levels that carry aspects are the core zones. Where a service rates an
    elevation band on its own and no problem reaches it, that rating stands
    as given rather than being lowered. */
-function fcLevelAt(rec, slope, aspect, el){
+function fcLevelAt(rec, slope, aspect, el, edges){
   if(!rec) return 0;
   const zones = rec.zones || (rec.zones = rec.problems.length ? rec.problems : rec.levels.filter(l=>l.asp != null));
   if(!zones.length) return 0;
-  if(zones.some(z=>zoneHits(z, slope, aspect, el))){
+  if(zones.some(z=>zoneHits(z, slope, aspect, el, edges))){
     let lvl = 0;
-    for(const l of rec.levels) if(zoneHits(l, slope, aspect, el)) lvl = Math.max(lvl, l.lvl);
-    return Math.min(5, lvl || levelNear(rec, el));
+    for(const l of rec.levels) if(zoneHits(l, slope, aspect, el, edges)) lvl = Math.max(lvl, l.lvl);
+    return Math.min(5, lvl || levelNear(rec, el, edges));
   }
-  const here = levelNear(rec, el);
+  const here = levelNear(rec, el, edges);
   if(!here) return 0;
   const split = rec.levels.some(l=>l.lo != null || l.hi != null);
-  if(split && !zones.some(z=>nearElevation(z, el))) return -here;
+  if(split && !zones.some(z=>nearElevation(z, el, edges))) return -here;
   return -Math.max(1, here - 1);
 }
