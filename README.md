@@ -15,7 +15,7 @@ A map for getting ideas for ski tours in Norway and the Alps. It is a GitHub Pag
 - **Heatmap.** Where people ski, from the Strava winter heatmap.
 - **Tap the map** to see slope angle, elevation, aspect and the forecast for that spot.
 - **Measuring tape.** Draw a line to get the distance, ascent and descent, the steepest ground it crosses, a Munter time estimate, and an elevation profile you can drag along. You can save the line as a GPX file for your watch or GPS.
-- **Offline areas.** Save the Kartverket map and elevation data for an area in Norway and use them without a signal. The forecast is not saved.
+- **Offline areas.** Save the elevation data and an overview map for an area in Norway and use them without a signal. The forecast is not saved.
 - **My position.** Shows where you are and which way the phone points.
 - **Layer order.** Choose which layers are drawn on top, and turn each one on or off.
 

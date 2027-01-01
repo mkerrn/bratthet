@@ -58,7 +58,7 @@ Bratthet is a static GitHub Pages site (a Leaflet map for planning ski tours). I
 | `js/terrain3d.js` | 3D view: a MapLibre GL map over the Leaflet one, draping the current base map on the terrarium DEM; `sync3dBase` is called from `setBase`. Computed layers (`GRID3D`) reach 3D through a `bratthet://` tile protocol that calls their Leaflet `createTile`; call `changed3d(layer)` after repainting one in 2D |
 | `js/search.js` | Place search under "Go to" (Kartverket place names + Photon/OpenStreetMap, coordinates), `goTo` that moves both the 2D and 3D map |
 | `js/controls.js` | Wires up the remaining panel controls, base-map auto switching (`setBase`, `autoBase`), panel collapse. Runs after everything but `js/offline.js`. |
-| `js/offline.js` | "Save for offline use": downloads Kartverket and elevation tiles for the view into Cache Storage, list of saved areas (`bratthet.areas`), `steepFallback` (30°+ from the elevation data when the official layer is out of reach), registers `sw.js` |
+| `js/offline.js` | "Save for offline use": downloads elevation tiles and Kartverket tiles (only to zoom 11: closer ones need permission to copy) for the view into Cache Storage, list of saved areas (`bratthet.areas`), `steepFallback` (30°+ from the elevation data when the official layer is out of reach), registers `sw.js` |
 | `sw.js` | Service worker: keeps the site's own files (list read from `index.html`, network first), answers saved tiles, enlarges coarser tiles past the saved zoom. Files that `index.html` does not name go in its `EXTRA` |
 | `manifest.webmanifest`, `icons/` | Home Screen app (on iPhone this keeps saved areas from being deleted after a week) |
 | `tools/smoke-test.sh` | Headless Chrome load test |

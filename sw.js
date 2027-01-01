@@ -74,7 +74,10 @@ async function enlarged(cache, url){
   const m = TOPO.exec(url);
   if(!m || typeof OffscreenCanvas === 'undefined') return null;
   const z = +m[2], y = +m[3], x = +m[4];
-  for(let up=1; up<=3 && up<=z; up++){
+  /* Far outside a saved area only very coarse tiles exist; those would be a
+     meaningless smear, so they are not stretched more than eight times. */
+  for(let up=1; up<=7 && up<=z; up++){
+    if(up > 3 && z-up < 10) break;
     const hit = await cache.match(m[1] + (z-up) + '/' + (y>>up) + '/' + (x>>up) + '.png', {ignoreVary:true});
     if(!hit) continue;
     const img = await createImageBitmap(await hit.blob());

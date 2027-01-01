@@ -4,9 +4,12 @@
    classes, hillshading, sun and profile are computed from the elevation
    tiles, so they work offline too. */
 const OFF_CACHE = 'bratthet.tiles';    // same name in sw.js
-const OFF_MAP_Z = [7, 15];             // zoom 16 would be four times the download
+/* Kartverket's tiles from zoom 12 hold Geovekst data, which their terms only
+   let us copy with special permission, so the map stops at 11. With permission,
+   15 is enough to navigate by (about 1 600 tiles for 20×20 km). */
+const OFF_MAP_Z = [7, 11];
 const OFF_DEM_Z = [9, DEM_MAX_Z];
-const OFF_MAX_TILES = 4500;
+const OFF_MAX_TILES = 1500;            // at the finest zooms, map and elevation together
 const OFF_KB = {map:45, dem:120};      // averages over sample tiles from five mountain areas
 const offSave = document.getElementById('offSave');
 const offName = document.getElementById('offName');
@@ -36,8 +39,11 @@ function niceMb(bytes){ return Math.max(1, Math.round(bytes/1e6)) + ' MB'; }
 
 /* Zoomed far out the list would run to millions, so count before listing. */
 function tooBig(b){
-  const z = OFF_MAP_Z[1], a = tileCoords({lat:b[2], lng:b[1]}, z), c = tileCoords({lat:b[0], lng:b[3]}, z);
-  return (c.x-a.x+1)*(c.y-a.y+1) > OFF_MAX_TILES;
+  const n = [OFF_MAP_Z[1], OFF_DEM_Z[1]].reduce((s, z)=>{
+    const a = tileCoords({lat:b[2], lng:b[1]}, z), c = tileCoords({lat:b[0], lng:b[3]}, z);
+    return s + (c.x-a.x+1)*(c.y-a.y+1);
+  }, 0);
+  return n > OFF_MAX_TILES;
 }
 /* What the button would do for the view on screen. */
 function updateOffline(){
@@ -146,7 +152,7 @@ function openArea(a){
     setBase('kv');
   }
   const b = L.latLngBounds([a.box[0], a.box[1]], [a.box[2], a.box[3]]), c = b.getCenter();
-  goTo(c.lat, c.lng, Math.min(OFF_MAP_Z[1], map.getBoundsZoom(b)));
+  goTo(c.lat, c.lng, Math.min(15, map.getBoundsZoom(b)));
 }
 function renderAreas(){
   const ul = document.getElementById('offList');
@@ -239,7 +245,9 @@ Object.values(steepLayers).forEach(l=>{
 function showOffline(){
   const note = document.getElementById('offNote');
   note.hidden = navigator.onLine && !steepLost;
-  note.innerHTML = 'No signal: forecast, snow and runout are missing or out of date.' + (steepLost
+  /* The contour line describes the detailed map, not the enlarged one. */
+  document.body.classList.toggle('no-signal', !note.hidden);
+  note.innerHTML = 'No signal: forecast, snow and runout are missing or out of date. Saved maps are a coarse overview, not for finding your way.' + (steepLost
     ? '<div class="key">' + STEEP_FALLBACK.map(c=>'<span><i style="background:' + c.color + '"></i>' + c.min + '°+</span>').join('') +
       '</div>Steepness from coarse elevation data, not the official layer.' : '');
 }
