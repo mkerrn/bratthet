@@ -77,7 +77,7 @@ document.getElementById('panelHead').onclick = ()=>{
 };
 
 setTimeout(()=>{
-  if(demFailed) readout.textContent = 'Elevation tiles blocked here — open the file directly in a browser';
+  if(demFailed && navigator.onLine) readout.textContent = 'Elevation tiles blocked here — open the file directly in a browser';
 }, 6000);
 
 /* ---------- keyboard shortcuts ----------

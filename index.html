@@ -6,6 +6,8 @@
 <title>Bratthet — ski touring map, Norway and the Alps</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/panel.css">
 <link rel="stylesheet" href="css/map-ui.css">
@@ -17,6 +19,7 @@
 <div id="note3d" class="card">3D view at true height. Drag with two fingers (or right-click) to tilt and turn. Official steepness, pistes, GPX tracks and the measured line show here; the heatmap, the computed layers, drawing a line and the tap readout work in 2D.</div>
 
 <div id="bottomLeft">
+  <div id="offNote" class="card" role="status" hidden></div>
   <div id="scaleBox" class="card">
     <div id="scaleRow"><div id="scaleBar"></div><span id="scaleLabel">—</span>
       <span id="measBtns">
@@ -375,6 +378,20 @@
       <p class="note">Names come from Kartverket's place-name register in Norway and from OpenStreetMap (via Photon) everywhere. You can also type coordinates, like 61.63, 8.31. Cmd/Ctrl+K jumps to the search field.</p>
     </section>
 
+    <section>
+      <h2>Save for offline use</h2>
+      <div class="row">
+        <input type="text" id="offName" maxlength="40" placeholder="Name (optional)" autocomplete="off" aria-label="Name of the saved area">
+        <button type="button" class="mbtn" id="offSave">Save this area</button>
+      </div>
+      <p class="live" id="offSize"></p>
+      <progress id="offBar" hidden aria-label="Download progress"></progress>
+      <p class="live" id="offStatus" aria-live="polite"></p>
+      <ul id="offList"></ul>
+      <p class="live">The forecast is never saved: read it before you lose signal. On an iPhone, first add Bratthet to the Home Screen from the share menu and save the area from there, or Safari may delete it after a week.</p>
+      <p class="note">Saves the Kartverket map down to zoom 15 and the elevation data for what is on screen. The angle classes, hillshading, sun exposure, tap readout, elevation profile, huts and your GPS position then work without a signal. The avalanche forecast, snow, wind, heatmap, runout, place search and 3D view do not. The official steepness layer is replaced by a coarser one computed from the elevation data, from 30° up. A phone can still clear saved maps when it runs out of space, so never let this be your only map.</p>
+    </section>
+
     <section class="infobox">
       <div class="row">
         <input type="checkbox" id="infoOn">
@@ -434,5 +451,6 @@
 <script src="js/terrain3d.js"></script>
 <script src="js/search.js"></script>
 <script src="js/controls.js"></script>
+<script src="js/offline.js"></script>
 </body>
 </html>

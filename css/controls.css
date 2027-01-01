@@ -40,6 +40,20 @@
 #placeHits b{display:block;font-weight:600;font-size:12.5px}
 #placeHits span{display:block;font-size:11px;color:var(--muted)}
 
+/* Saved areas for offline use. */
+#offName{flex:1;min-width:0;padding:5px 6px;font-family:inherit;font-size:12px;background:var(--panel-2);color:var(--text);
+  border:1px solid var(--line);border-radius:3px}
+#offBar{display:block;width:100%;height:8px;margin-top:6px;accent-color:var(--snow)}
+#offList{list-style:none;margin:6px 0 0;padding:0}
+#offList li{display:flex;align-items:center;gap:6px;padding:5px 0;border-top:1px solid var(--line)}
+#offList .name{flex:1;min-width:0;padding:0;text-align:left;font:inherit;color:var(--text);background:none;border:none;cursor:pointer}
+#offList b{display:block;font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis}
+#offList span{display:block;font-size:11px;color:var(--muted)}
+#offNote{max-width:230px;font-size:11.5px;line-height:1.4;color:#ffcf70}
+#offNote .key{display:flex;gap:8px;margin:4px 0;color:var(--text)}
+#offNote .key span{display:flex;align-items:center;gap:3px}
+#offNote .key i{width:10px;height:10px;border-radius:2px}
+
 /* Danger scale: the five European levels, plus regions without a rating. */
 [hidden]{display:none !important}
 .dz-row{display:flex;align-items:center;gap:10px;margin-top:8px}
@@ -56,5 +70,6 @@
   #panel.closed{left:auto;right:12px}
   #bottomLeft{bottom:20px;font-size:12px}
   /* iOS zooms the page into any field under 16 px when it gets focus. */
-  #placeSearch{font-size:16px}
+  #placeSearch,#offName{font-size:16px}
+  #offSave,#offList .mbtn{padding:8px 10px}
 }
