@@ -68,8 +68,12 @@ function simplifyLine(pts, tol){
 function measureGpx(i){
   const f = gpxFiles[i];
   if(!f || f.line.length < 2) return;
-  let tol = 5, pts = simplifyLine(f.line, tol);
-  while(pts.length > GPX_MEASURE_MAX){ tol *= 1.5; pts = simplifyLine(f.line, tol); }
+  measureLine(f.line);
+}
+/* Also used for a tapped ski tour (js/tourinfo.js). */
+function measureLine(line){
+  let tol = 5, pts = simplifyLine(line, tol);
+  while(pts.length > GPX_MEASURE_MAX){ tol *= 1.5; pts = simplifyLine(line, tol); }
   mpts = pts.map(p=>L.latLng(p.lat, p.lng));
   setMeasuring(true);
 }

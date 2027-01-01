@@ -137,6 +137,12 @@ body.has-profile.profile-off #bottomLeft{bottom:24px}
 .hut-legend span{display:flex;align-items:center;gap:5px}
 .hut-legend i{display:inline-block;width:14px;height:14px}
 
+/* A tapped ski tour. Popups are white, unlike the cards. */
+.tour-info{line-height:1.5}
+.tour-info .linkbtn{padding:2px 0;color:#0a58ca;text-align:left}
+.tour-list{list-style:none;margin:4px 0 0;padding:0}
+.tour-list li{padding:3px 0;border-top:1px solid #ddd}
+
 #measBtn{
   position:absolute;z-index:1000;right:12px;bottom:80px;width:46px;height:46px;
   display:flex;align-items:center;justify-content:center;

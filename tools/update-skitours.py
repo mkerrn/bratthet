@@ -6,7 +6,7 @@ the site uses what people have drawn in OpenStreetMap (piste:type=skitour).
 Like the huts this is a snapshot, so visitors' phones never query Overpass.
 Run it now and then and commit the result:  python3 tools/update-skitours.py
 
-Each route is [name, osmRef, [lat, lng, lat, lng, ...]].
+Each route is [name, osmRef, [lat, lng, lat, lng, ...], difficulty].
 """
 import json, os, sys, time, urllib.parse, urllib.request
 
@@ -52,7 +52,8 @@ for e in sorted(overpass(), key=lambda e: e['type'] == 'relation'):   # ways fir
             continue
         seen.add(ref)
         routes.append([t.get('name') or t.get('piste:name') or '', ref,
-                       [v for c in pts for v in (round(c['lat'], 5), round(c['lon'], 5))]])
+                       [v for c in pts for v in (round(c['lat'], 5), round(c['lon'], 5))],
+                       t.get('piste:difficulty', '')])
 
 with open(OUT, 'w', encoding='utf-8') as f:
     f.write('{"date":"' + time.strftime('%Y-%m-%d') + '","routes":[\n')

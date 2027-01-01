@@ -12,7 +12,7 @@ A map for getting ideas for ski tours in Norway and the Alps. It is a GitHub Pag
 - **Hillshading.** Shading from the same elevation data. You can turn the light direction.
 - **Snow condition.** seNorge snow depth and new snow (Norway), plus MODIS and Sentinel satellite snow images for a chosen date.
 - **Avalanche forecast.** Danger levels by region from Varsom (Norway) and EAWS (the Alps and the rest of Europe), with a link to the local forecast service.
-- **Ski tours.** Known ski touring routes: swisstopo and the Swiss Alpine Club in Switzerland, the Alpine clubs in Austria, Bavaria and South Tyrol, and Petzl in France. Norway has no official set, so it shows summit tours from OpenStreetMap and Kartverket's unprepared ski trails.
+- **Ski tours.** Known ski touring routes: swisstopo and the Swiss Alpine Club in Switzerland, the Alpine clubs in Austria, Bavaria and South Tyrol, and Petzl in France. Norway has no official set, so it shows summit tours from OpenStreetMap and Kartverket's unprepared ski trails. Tap a route for its start, summit, difficulty and a link to its page on Skitourenguru or the SAC route portal.
 - **Heatmap.** Where people ski, from the Strava winter heatmap.
 - **Tap the map** to see slope angle, elevation, aspect and the forecast for that spot.
 - **Measuring tape.** Draw a line to get the distance, ascent and descent, the steepest ground it crosses, a Munter time estimate, and an elevation profile you can drag along. You can save the line as a GPX file for your watch or GPS.
