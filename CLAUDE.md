@@ -34,6 +34,7 @@ Bratthet is a static GitHub Pages site (a Leaflet map for planning ski tours). I
 | `js/steepness.js` | Official steepness layers (NVE/swisstopo/IGN), `REGIONS` (which base map and steepness layer each area gets) |
 | `js/heatmap.js` | Strava heatmap, detecting how far it zooms |
 | `js/pistes.js` | OpenSnowMap ski piste overlay |
+| `js/skitours.js` | Ski touring routes: swisstopo/SAC and Kartverket tiles (`tourTiles`), and drawn routes (`TOUR_SOURCES`): OSM for Norway from `data/skitours.json`, Skitourenguru's GitHub files for Austria and France. Those are CC BY-ND, so they are fetched unmodified at runtime: never commit a converted copy. Its Italian file may not be shown |
 | `js/gpxtrack.js` | Uploaded GPX files (tracks, routes, waypoints) shown as an overlay |
 | `js/huts.js` | DNT and other huts from the `data/huts.json` OpenStreetMap snapshot (refresh with `tools/update-huts.py`) |
 | `js/runout-core.js` | Pure terrain maths, no DOM: `tileLat`, `tileCell`, `terrariumDecode`, `slopeAspect`, `blockFromTiles`, release areas (`praTile` with slope, wind shelter and forest; `praBlock`), runout routing (`runoutFlow`; `runoutCone` is the old envelope), `runoutBands` (the three NVE bands) and `runoutJob`. Also run in Node by `tools/runout-check` and in `js/runout-worker.js`, so keep it free of DOM/Leaflet |
@@ -63,6 +64,7 @@ Bratthet is a static GitHub Pages site (a Leaflet map for planning ski tours). I
 | `manifest.webmanifest`, `icons/` | Home Screen app (on iPhone this keeps saved areas from being deleted after a week) |
 | `tools/smoke-test.sh` | Headless Chrome load test |
 | `tools/update-huts.py` | Rebuilds `data/huts.json` from Overpass |
+| `tools/update-skitours.py` | Rebuilds `data/skitours.json` (Norway) from Overpass |
 | `tools/runout-check/` | Harness that scores the runout model against NVE's runout layer (see `docs/alpha-runout-results.md`). Its venv and `cache/` are gitignored |
 
 ## Common changes

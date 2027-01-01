@@ -8,7 +8,7 @@ const CDN = 'https://cdnjs.cloudflare.com/';
 const TOPO = /^(https:\/\/cache\.kartverket\.no\/v1\/wmts\/1\.0\.0\/topo\/default\/webmercator\/)(\d+)\/(\d+)\/(\d+)\.png$/;
 const DEM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/';
 /* Files index.html does not name itself. */
-const EXTRA = ['data/huts.json', 'js/runout-worker.js', 'icons/icon-192.png'];
+const EXTRA = ['data/huts.json', 'data/skitours.json', 'js/runout-worker.js', 'icons/icon-192.png'];
 
 /* The file list is read out of index.html, so a new script or stylesheet is
    kept offline without anyone having to remember a list here. */

@@ -53,6 +53,7 @@ const map = L.map('map', {center:[61.63, 8.31], zoom:12, layers:[bases.kv], zoom
 const LAYER_GROUPS = {
   hut:    {name:'Huts',                         pane:'hutPane'},
   gpx:    {name:'GPX track',                    pane:'gpxPane'},
+  tour:   {name:'Ski tours',                    pane:'tourPane'},
   piste:  {name:'Ski pistes',                   pane:'pistePane'},
   heat:   {name:'Heatmap',                      pane:'heatPane'},
   danger: {name:'Avalanche forecast',           pane:'dangerPane'},
@@ -65,7 +66,7 @@ const LAYER_GROUPS = {
 };
 /* Snow sits lowest because the satellite photos are opaque; the forecast
    regions are a light wash, so they can go near the top. */
-let layerOrder = ['hut', 'gpx', 'sun', 'wind', 'piste', 'heat', 'danger', 'runout', 'aval', 'slope', 'snow'];   // first = on top
+let layerOrder = ['hut', 'gpx', 'sun', 'wind', 'tour', 'piste', 'heat', 'danger', 'runout', 'aval', 'slope', 'snow'];   // first = on top
 if(!HEATMAP_URL){
   delete LAYER_GROUPS.heat;
   layerOrder = layerOrder.filter(k=>k !== 'heat');
@@ -106,6 +107,8 @@ const LAYER_TOGGLES = {
            set:v=>{ document.getElementById('hutOn').checked = v; applyHuts(); }},
   gpx:    {get:()=>document.getElementById('gpxOn').checked,
            set:v=>{ document.getElementById('gpxOn').checked = v; applyGpxTrack(); }},
+  tour:   {get:()=>document.getElementById('tourOn').checked,
+           set:v=>{ document.getElementById('tourOn').checked = v; applyTours(); }},
   piste:  {get:()=>document.getElementById('pisteOn').checked,
            set:v=>{ document.getElementById('pisteOn').checked = v; applyPiste(); }},
   heat:   {get:()=>document.getElementById('heatOn').checked,

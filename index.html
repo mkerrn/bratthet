@@ -16,7 +16,7 @@
 <body>
 <div id="map"></div>
 <div id="map3d"></div>
-<div id="note3d" class="card">3D view at true height. Drag with two fingers (or right-click) to tilt and turn. Official steepness, pistes, GPX tracks and the measured line show here; the heatmap, the computed layers, drawing a line and the tap readout work in 2D.</div>
+<div id="note3d" class="card">3D view at true height. Drag with two fingers (or right-click) to tilt and turn. Official steepness, ski tours, pistes, GPX tracks and the measured line show here; the heatmap, the computed layers, drawing a line and the tap readout work in 2D.</div>
 
 <div id="bottomLeft">
   <div id="scaleBox" class="card">
@@ -267,6 +267,16 @@
     </section>
 
     <section>
+      <h2 data-layer="tour">Ski tours</h2>
+      <input type="checkbox" id="tourOn" hidden>
+      <input type="range" id="tourOpacity" min="0" max="100" value="90" aria-label="Ski tour line strength">
+      <p class="note status" id="tourStatus" aria-live="polite"></p>
+      <p class="note">Known ski touring routes. Tick it in the layer order list to show it. Switzerland has the official routes from swisstopo and the Swiss Alpine Club, the ones White Risk shows too. Austria, Bavaria and South Tyrol (from the Alpine clubs) and France (from Petzl) come from Skitourenguru's open route files. The rest of Italy is missing because its routes may not be shown here. Dashed lines need extra care or are done on foot.</p>
+      <p class="note">Norway has no official set of summit tours. You get the ones people have drawn in OpenStreetMap, which is far from all of them, and dotted lines for Kartverket's unprepared ski trails, mostly marked routes between huts.</p>
+      <p class="note">A route on the map says nothing about whether it is safe today. Lines can be wrong or out of date, and the best track depends on the conditions, so read the forecast and plan the tour yourself.</p>
+    </section>
+
+    <section>
       <h2 data-layer="piste">Ski pistes</h2>
       <input type="checkbox" id="pisteOn" hidden>
       <input type="range" id="pisteOpacity" min="0" max="100" value="90" aria-label="Piste line strength">
@@ -430,6 +440,7 @@
 <script src="js/steepness.js"></script>
 <script src="js/heatmap.js"></script>
 <script src="js/pistes.js"></script>
+<script src="js/skitours.js"></script>
 <script src="js/gpxtrack.js"></script>
 <script src="js/huts.js"></script>
 <script src="js/runout-core.js"></script>

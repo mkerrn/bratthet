@@ -3,7 +3,7 @@
    laid over the Leaflet one. It drapes the current base map over the same
    terrarium elevation tiles the slope layer reads (DEM_URL). MapLibre is
    about 800 KB, so it is only fetched the first time someone opens 3D. The
-   tile overlays (official steepness, pistes), GPX tracks and the measured
+   tile overlays (official steepness, pistes), ski tours, GPX tracks and the measured
    line are copied across from their Leaflet layers, and the computed layers
    (angle classes, runout, sun and wind) are painted by their own Leaflet
    tile code and handed over through a tile protocol. The Strava heatmap stays
@@ -37,8 +37,15 @@ function tileSource(l){
   const o = l.options;
   const subs = typeof o.subdomains === 'string' ? o.subdomains.split('') : o.subdomains;
   const tiles = l._url.includes('{s}') ? subs.map(s=> l._url.replace('{s}', s)) : [l._url];
-  return {type:'raster', tiles, tileSize:256, maxzoom:o.maxNativeZoom || o.maxZoom || 18,
-          attribution:o.attribution || ''};
+  const src = {type:'raster', tiles, tileSize:256, minzoom:o.minZoom || 0,
+               maxzoom:o.maxNativeZoom || o.maxZoom || 18, attribution:o.attribution || ''};
+  if(l.wmsParams) src.tiles = [l._url + L.Util.getParamString({...l.wmsParams, crs:'EPSG:3857'}, l._url) +
+                               '&bbox={bbox-epsg-3857}'];
+  if(o.bounds){
+    const b = L.latLngBounds(o.bounds);
+    src.bounds = [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()];
+  }
+  return src;
 }
 function baseSource(key){ return tileSource(bases[key]); }
 
@@ -133,6 +140,16 @@ function tileOverlays3d(){
   Object.entries(GRID3D).forEach(([k, l])=>{ if(map.hasLayer(l)) out[k] = l; });
   return out;
 }
+/* The ski tours are two tile layers with the drawn routes on top. */
+function tourGeo3d(dash){
+  const f = [];
+  tourLines.eachLayer(l=>{
+    if(!!l.options.dashArray !== dash) return;
+    l.getLatLngs().forEach(ll=> f.push({type:'Feature', geometry:{type:'LineString',
+                                        coordinates:ll.map(c=>[c.lng, c.lat])}}));
+  });
+  return {type:'FeatureCollection', features:f};
+}
 function gpxGeo3d(){
   const f = [];
   if(map.hasLayer(gpxTrackLayer)) gpxTrackLayer.eachLayer(l=>{
@@ -171,7 +188,7 @@ function vecLayers3d(key, color, opacity, fill){
 }
 
 /* Rebuilding re-requests the tiles and flickers, so it only happens when the
-   set of layers, their order or a tile URL changed. Otherwise the opacities
+   set of layers, their order, a tile URL or a credit changed. Otherwise the opacities
    and the lines are updated in place. */
 let shape3d = '';
 function sync3dOverlays(){
@@ -185,6 +202,20 @@ function sync3dOverlays(){
       const paint = {'raster-opacity':l.options.opacity};
       if(GRID3D_SHARP[key]) paint['raster-resampling'] = 'nearest';
       stack.push({id:OVL3D + key, type:'raster', source:OVL3D + key, paint});
+    } else if(key === 'tour' && map.hasLayer(tourLayer)){
+      Object.entries(tourTiles).forEach(([k, t])=>{
+        const id = OVL3D + 'tour-' + k;
+        sources[id] = tileSource(t);
+        stack.push({id, type:'raster', source:id, paint:{'raster-opacity':t.options.opacity}});
+      });
+      [false, true].forEach(dash=>{
+        const id = OVL3D + (dash ? 'tour-dashed' : 'tour-solid');
+        sources[id] = {type:'geojson', data:tourGeo3d(dash),
+                       attribution:TOUR_SOURCES.filter(s=>s.credited).map(s=>s.credit).join(', ')};
+        const paint = {'line-color':TOUR_COLOR, 'line-width':2.5, 'line-opacity':tourOpacity};
+        if(dash) paint['line-dasharray'] = [3, 2.5];
+        stack.push({id, type:'line', source:id, layout:{'line-join':'round'}, paint});
+      });
     } else if(key === 'gpx'){
       sources[OVL3D + 'gpx'] = {type:'geojson', data:gpxGeo3d()};
       stack.push(...vecLayers3d('gpx', '#e040fb', gpxOpacity, '#fff'));
@@ -195,7 +226,7 @@ function sync3dOverlays(){
   stack.push(...vecLayers3d('meas', '#ffb020', .95, '#12232c'));
 
   const shape = JSON.stringify([stack.map(l=> l.id),
-    Object.values(sources).map(src=> src.tiles || '')]);
+    Object.values(sources).map(src=> [src.tiles || '', src.attribution || ''])]);
   if(shape === shape3d && map3d.getSource(OVL3D + 'meas')){
     Object.entries(sources).forEach(([k, src])=>{ if(src.data) map3d.getSource(k).setData(src.data); });
     stack.forEach(l=> Object.entries(l.paint).forEach(([p, v])=>{
@@ -232,6 +263,7 @@ async function open3d(){
                                 pitch:60, maxPitch:80, attributionControl:{compact:true}});
     map3d.addControl(new maplibregl.NavigationControl({visualizePitch:true}), 'top-left');
     map3d.on('style.load', ()=>{ ready3d = true; sync3dOverlays(); });
+    map3d.on('moveend', debounce(()=>{ if(is3d) drawTours(); }, 150));
   } else {
     map3d.resize();
     sync3dBase();
