@@ -118,6 +118,7 @@ async function saveArea(area){
         }
       }
     }));
+    await refreshSaved();
     area.bytes = bytes;
     area.done = !stop.signal.aborted && !failed;
     if(area.done) area.saved = isoDay(new Date());
@@ -146,6 +147,22 @@ async function deleteArea(area){
   }catch(e){ offStatus.textContent = 'Could not delete all of ' + area.name + '.'; }
 }
 
+/* The forecast for saved areas is fetched again every time the site is opened
+   with a signal, so the copy is as fresh as the last look. */
+async function refreshSaved(){
+  const at = await saveForecast();
+  if(at) try{ localStorage.setItem('bratthet.fcSaved', at); }catch(e){}
+  showFcSaved();
+}
+function showFcSaved(){
+  let at = 0;
+  try{ at = +localStorage.getItem('bratthet.fcSaved'); }catch(e){}
+  const el = document.getElementById('offFc');
+  el.textContent = !offAreas.length ? '' : at
+    ? 'Forecast for Norway last saved ' + niceTime(at) + ', for that day and the next if it was published.'
+    : 'No forecast saved yet.';
+}
+
 function openArea(a){
   if(baseChoice !== 'auto' && baseChoice !== 'kv'){
     document.getElementById('baseSel').value = baseChoice = 'kv';
@@ -157,6 +174,7 @@ function openArea(a){
 function renderAreas(){
   const ul = document.getElementById('offList');
   ul.innerHTML = '';
+  showFcSaved();
   offAreas.forEach(a=>{
     const li = document.createElement('li');
     li.innerHTML = '<button type="button" class="name" title="Show on the map"><b>' + esc(a.name) + '</b><span>' +
@@ -185,6 +203,7 @@ map.on('moveend', updateOffline);
 btn3d.addEventListener('click', ()=> setTimeout(updateOffline, 0));
 renderAreas();
 updateOffline();
+if(offAreas.length && navigator.onLine) refreshSaved();
 
 /* ---------- steep ground without the official layer ----------
    The default angle classes stop at 30°, because the official layer colours
@@ -247,11 +266,17 @@ function showOffline(){
   note.hidden = navigator.onLine && !steepLost;
   /* The contour line describes the detailed map, not the enlarged one. */
   document.body.classList.toggle('no-signal', !note.hidden);
-  note.innerHTML = 'No signal: forecast, snow and runout are missing or out of date. Saved maps are a coarse overview, not for finding your way.' + (steepLost
+  note.innerHTML = 'No signal: snow and runout are missing, and the forecast is a saved copy or missing. Saved maps are a coarse overview, not for finding your way.' + (steepLost
     ? '<div class="key">' + STEEP_FALLBACK.map(c=>'<span><i style="background:' + c.color + '"></i>' + c.min + '°+</span>').join('') +
       '</div>Steepness from coarse elevation data, not the official layer.' : '');
 }
-addEventListener('online', ()=>{ showOffline(); if(steepCurrent) steepLayers[steepCurrent].redraw(); });
+addEventListener('online', ()=>{
+  showOffline();
+  if(steepCurrent) steepLayers[steepCurrent].redraw();
+  forgetForecasts();
+  if(hasFcBand()){ slope.redraw(); changed3d(slope); refreshFc(); }
+  refreshDanger();
+});
 addEventListener('offline', showOffline);
 showOffline();
 

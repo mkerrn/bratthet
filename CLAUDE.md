@@ -52,7 +52,7 @@ Bratthet is a static GitHub Pages site (a Leaflet map for planning ski tours). I
 | `js/route/measure.js` | Drawing the line, the tool on/off, Undo/Clear/Done |
 | `js/locate.js` | GPS position, accuracy circle, compass heading ray |
 | `js/snow.js` | UTM33 conversion, seNorge layer, `SNOW_SOURCES` (seNorge, MODIS, Sentinel…), date stepper |
-| `js/avalanche/data.js` | `SERVICES` (every forecast service: link, bbox, EAWS or not), geometry helpers, fetching and caching regions/ratings (EAWS + Varsom) |
+| `js/avalanche/data.js` | `SERVICES` (every forecast service: link, bbox, EAWS or not), geometry helpers, fetching and caching regions/ratings (EAWS + Varsom); `fetchSaved` keeps a copy on the device (`bratthet.forecast`) for when there is no signal, `savedAt`/`failed` on the result Maps say which it was |
 | `js/avalanche/fcclass.js` | The forecast angle class: `fcTile` (forecast region per cell, regions clipped to the tile), `fcRecordAt`, the `#fcStatus` line. The details it colours by (`loadDetails`, `fcLevelAt`) are in `data.js`: Varsom's detail API, SLF's own CAAML API (`activeAt`) and the EAWS CAAML files |
 | `js/avalanche/layer.js` | Danger-level map layer, forecast line in the readout, "which service" link |
 | `js/terrain3d.js` | 3D view: a MapLibre GL map over the Leaflet one, draping the current base map on the terrarium DEM; `sync3dBase` is called from `setBase`. Computed layers (`GRID3D`) reach 3D through a `bratthet://` tile protocol that calls their Leaflet `createTile`; call `changed3d(layer)` after repainting one in 2D |

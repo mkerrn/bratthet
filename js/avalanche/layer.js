@@ -56,8 +56,9 @@ async function refreshDanger(){
       const m = await loadRatings(s.id, date);
       dangerState.ratings.set(s.id + '|' + date, m);
       if(token === dangerState.token) lyr.setStyle(dangerStyle(s.id));
+      if(m.failed) return {s, failed:true};
       const rated = feats.filter(f=>{ const r = m.get(f.properties.id); return r && r.max; }).length;
-      return {s, rated, src: s.id === 'NO' && [...m.values()].some(r=>r.src === 'Varsom') ? 'Varsom' : s.name};
+      return {s, rated, savedAt:m.savedAt, src: s.id === 'NO' && [...m.values()].some(r=>r.src === 'Varsom') ? 'Varsom' : s.name};
     } catch(e){ return {s, failed:true}; }
   }));
   if(token !== dangerState.token) return;
@@ -77,7 +78,12 @@ async function refreshDanger(){
     dangerStatus.classList.add('warn');
   } else msg = '';
   if(failed.length){
-    msg += ' Could not reach the region data for ' + [...new Set(failed.map(r=>r.s.name))].join(', ') + '.';
+    msg += ' Could not load the forecast from ' + [...new Set(failed.map(r=>r.s.name))].join(', ') + '.';
+    dangerStatus.classList.add('warn');
+  }
+  const old = rated.map(r=>r.savedAt).filter(Boolean);
+  if(old.length){
+    msg += ' Saved copy from ' + niceTime(Math.min(...old)) + '; it may have been updated since.';
     dangerStatus.classList.add('warn');
   }
   dangerStatus.textContent = msg.trim();
@@ -170,8 +176,10 @@ function forecastLine(ll, here){
            d.n + ' · ' + esc(name);
     if(r.hi && r.lo && r.hi !== r.lo) head += ' · ' + r.hi + ' high, ' + r.lo + ' low';
   } else head = 'No rating ' + (date === TODAY ? 'today' : 'for ' + date) + ' · ' + esc(name);
+  const old = (det && det.savedAt) || (dangerState.ratings.get(hit.s.id + '|' + date) || {}).savedAt;
+  const saved = old ? '<div class="sub">Forecast for ' + date + ', saved ' + niceTime(old) + '</div>' : '';
   const text = r && r.text ? '<div class="sub">' + esc(r.text) + '</div>' : '';
-  return '<div class="fc">' + head + ' · ' + serviceLink(hit.s) + '</div>' + (rec ? problemLines(rec, here) + coreLine(rec, here) : '') + text;
+  return '<div class="fc">' + head + ' · ' + serviceLink(hit.s) + '</div>' + saved + (rec ? problemLines(rec, here) + coreLine(rec, here) : '') + text;
 }
 
 /* ----- which service to send people to, for the note at the bottom ----- */

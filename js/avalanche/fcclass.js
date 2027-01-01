@@ -65,6 +65,7 @@ async function fcCandidates(box, date){
   const got = await Promise.all(svc.map(s=>
     Promise.all([loadRegions(s.id), loadDetails(s.id, date)]).catch(()=>null)));
   const out = [];
+  out.failed = got.some(g=>!g || g[1].failed);
   got.forEach(g=>{
     if(!g) return;
     const [feats, det] = g;
@@ -101,6 +102,7 @@ function fcTile(z, x, y){
     const pad = (box[2] - box[0]) * 0.01;
     box[0] -= pad; box[1] -= pad; box[2] += pad; box[3] += pad;
     const cands = await fcCandidates(box, date);
+    if(cands.failed) fcTiles.delete(key);       // no signal: try again on the next redraw
     if(!cands.length) return null;
     const lng = new Float64Array(256), lat = new Float64Array(256);
     for(let k=0; k<256; k++){
@@ -153,16 +155,30 @@ async function refreshFc(){
   const res = await Promise.all(svc.map(s=>loadDetails(s.id, date).then(m=>({s, m}))));
   if(token !== fcToken) return;
   const withDetail = res.filter(r=>[...r.m.values()].some(x=>x.problems.length || x.levels.some(l=>l.asp != null)));
-  const without = res.filter(r=>!withDetail.includes(r));
+  const lost = res.filter(r=>r.m.failed);
+  const without = res.filter(r=>!withDetail.includes(r) && !r.m.failed);
   let msg;
   if(withDetail.length){
     const names = [...new Set(withDetail.map(r=>r.s.id === 'NO' ? 'Varsom' : r.s.name))].join(', ');
     msg = 'Forecast class: ' + when + ' (' + date + ') from ' + names + '.';
+  } else if(lost.length){
+    msg = 'Forecast class: no signal and no saved forecast for ' + when + ' (' + date + '), so it colours nothing. That does not mean low danger.';
+    fcStatus.classList.add('warn');
   } else {
     msg = 'Forecast class: no aspects or elevations published for ' + when + ' in this view, so it colours nothing.';
     fcStatus.classList.add('warn');
   }
   if(withDetail.length && without.length) msg += ' Nothing detailed from ' + [...new Set(without.map(r=>r.s.name))].join(', ') + '.';
+  if(withDetail.length && lost.length) msg += ' Could not reach ' + [...new Set(lost.map(r=>r.s.name))].join(', ') + '.';
+  const old = withDetail.map(r=>r.m.savedAt).filter(Boolean);
+  if(old.length){
+    msg += ' Saved copy from ' + niceTime(Math.min(...old)) + '; it may have been updated since.';
+    fcStatus.classList.add('warn');
+  }
+  if(isoDay(new Date()) !== TODAY){
+    msg += ' The day has changed since you opened the page: reload it.';
+    fcStatus.classList.add('warn');
+  }
   if(res.some(r=>r.m.provisional)){
     msg += ' SLF’s bulletin for tomorrow is provisional until 17:00.';
     fcStatus.classList.add('warn');
@@ -176,4 +192,8 @@ document.getElementById('dangerDay').addEventListener('change', ()=>{
   slope.redraw(); changed3d(slope);
   renderProfile();
   refreshFc();
+});
+/* A page left open overnight still counts from the day it was opened. */
+document.addEventListener('visibilitychange', ()=>{
+  if(!document.hidden && isoDay(new Date()) !== TODAY) refreshFc();
 });

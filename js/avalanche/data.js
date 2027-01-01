@@ -101,13 +101,50 @@ function currentFeatures(fc){
   }).map(f=>{ f.box = geomBox(f.geometry); return f; });
 }
 
+/* ----- saved copies -----
+   Everything fetched here is also kept on the device and used when the server
+   cannot be reached. The addresses carry the date, so a saved forecast only
+   ever answers for its own day. savedAt says when a copy was fetched (ms); a
+   fresh answer has none. */
+const FC_CACHE = 'bratthet.forecast';
+const savedAt = new WeakMap();
+const isMissing = e=> /^40[34] /.test(e.message);      // the server answered: not published
+async function fetchSaved(url, ms){
+  const store = 'caches' in window ? await caches.open(FC_CACHE).catch(()=>null) : null;
+  try{
+    const j = await fetchJson(url, ms);
+    if(store) store.put(url, new Response(JSON.stringify(j), {headers:{'X-Saved':String(Date.now())}})).catch(()=>{});
+    return j;
+  }catch(err){
+    const old = !isMissing(err) && store ? await store.match(url).catch(()=>null) : null;
+    if(!old) throw err;
+    const j = await old.json();
+    savedAt.set(j, +old.headers.get('X-Saved'));
+    return j;
+  }
+}
+/* Forecasts for days gone by are no use to anyone. */
+async function pruneForecasts(){
+  if(!('caches' in window)) return;
+  const store = await caches.open(FC_CACHE);
+  for(const q of await store.keys()){
+    const d = /\d{4}-\d\d-\d\d/.exec(q.url);
+    if(d && d[0] < TODAY) await store.delete(q);
+  }
+}
+pruneForecasts().catch(()=>{});
+function niceTime(ms){
+  const d = new Date(ms);
+  return niceDate(isoDay(d)) + ' ' + String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+
 /* ----- downloads, each cached as a promise ----- */
 const regionCache = new Map(), outlineCache = new Map(), ratingCache = new Map();
 const regionFeats = new Map();   // service id -> features, once loaded
 let regionNames = null;
 function loadRegions(id){
   if(!regionCache.has(id)){
-    regionCache.set(id, fetchJson(EAWS_REGIONS + 'micro-regions/' + id + '_micro-regions.geojson.json', 30000)
+    regionCache.set(id, fetchSaved(EAWS_REGIONS + 'micro-regions/' + id + '_micro-regions.geojson.json', 30000)
       .then(fc=>{ const f = currentFeatures(fc); regionFeats.set(id, f); return f; })
       .catch(err=>{ regionCache.delete(id); throw err; }));
   }
@@ -115,7 +152,7 @@ function loadRegions(id){
 }
 function loadOutline(id){
   if(!outlineCache.has(id)){
-    outlineCache.set(id, fetchJson(EAWS_REGIONS + 'outline/' + id + '_outline.geojson.json')
+    outlineCache.set(id, fetchSaved(EAWS_REGIONS + 'outline/' + id + '_outline.geojson.json')
       .then(fc=>(fc.features || []).filter(f=>f.geometry))
       .catch(()=>null));
   }
@@ -123,7 +160,7 @@ function loadOutline(id){
 }
 function loadNames(){
   if(!regionNames){
-    regionNames = fetchJson(EAWS_REGIONS + 'micro-regions_names/en.json').catch(()=>({}));
+    regionNames = fetchSaved(EAWS_REGIONS + 'micro-regions_names/en.json').catch(()=>{ regionNames = null; return {}; });
   }
   return regionNames;
 }
@@ -136,6 +173,7 @@ function levelOf(v){
 /* EAWS keys look like "FR-07", "FR-07:high", "FR-07:low:pm". */
 function parseEaws(j){
   const out = new Map(), r = (j && j.maxDangerRatings) || {};
+  out.savedAt = savedAt.get(j);
   Object.keys(r).forEach(k=>{
     const [rid, ...q] = k.split(':'), v = levelOf(r[k]);
     const o = out.get(rid) || {max:0};
@@ -148,16 +186,19 @@ function parseEaws(j){
   return out;
 }
 async function eawsRatings(id, date){
-  /* The archive moved one folder down in 2025; try the new place first. */
+  /* The archive moved one folder down in 2025; try the new place first.
+     failed tells "could not ask" apart from "nothing published". */
+  const none = new Map();
   for(const base of [EAWS_STATIC + 'eaws_bulletins/' + date + '/', EAWS_STATIC + date + '/']){
-    try { return parseEaws(await fetchJson(base + date + '-' + id + '.ratings.json')); }
-    catch(e){ /* not there, or not published */ }
+    try { return parseEaws(await fetchSaved(base + date + '-' + id + '.ratings.json')); }
+    catch(e){ if(!isMissing(e)) none.failed = true; }
   }
-  return new Map();
+  return none;
 }
 async function varsomRatings(date){
-  const j = await fetchJson(VARSOM_API + 'RegionSummary/Simple/2/' + date + '/' + date);
+  const j = await fetchSaved(VARSOM_API + 'RegionSummary/Simple/2/' + date + '/' + date);
   const out = new Map();
+  out.savedAt = savedAt.get(j);
   (Array.isArray(j) ? j : []).forEach(r=>{
     const list = r.AvalancheWarningList || [];
     const w = list.find(x=>String(x.ValidFrom || '').slice(0,10) === date) || list[0];
@@ -177,6 +218,7 @@ function loadRatings(id, date){
           .catch(()=>eawsRatings('NO', date))       // blocked or down: EAWS mirrors it
       : eawsRatings(id, date);
     ratingCache.set(key, p);
+    p.then(m=>{ if(m.failed) ratingCache.delete(key); });      // ask again next time
   }
   return ratingCache.get(key);
 }
@@ -215,6 +257,7 @@ function caamlElevation(e){
 }
 function caamlDetails(j){
   const out = new Map();
+  out.savedAt = savedAt.get(j);
   ((j && j.bulletins) || []).forEach(b=>{
     const levels = (b.dangerRatings || []).map(d=>{
       const e = caamlElevation(d.elevation);
@@ -244,8 +287,9 @@ function caamlDetails(j){
    ExposedHeightFill 1 = above H1, 2 = below H1, 3 = below H2 and above H1,
    4 = between H2 and H1. A height of 0 means "from the sea". */
 async function varsomDetails(date){
-  const j = await fetchJson(VARSOM_API + 'RegionSummary/Detail/2/' + date + '/' + date, 30000);
+  const j = await fetchSaved(VARSOM_API + 'RegionSummary/Detail/2/' + date + '/' + date, 30000);
   const out = new Map();
+  out.savedAt = savedAt.get(j);
   (Array.isArray(j) ? j : []).forEach(r=>{
     const list = r.AvalancheWarningList || [];
     const w = list.find(x=>String(x.ValidFrom || '').slice(0,10) === date) || list[0];
@@ -275,7 +319,7 @@ async function varsomDetails(date){
   return out;
 }
 async function slfDetails(date){
-  const j = await fetchJson(SLF_CAAML + '?activeAt=' + date + 'T12:00:00Z', 30000);
+  const j = await fetchSaved(SLF_CAAML + '?activeAt=' + date + 'T12:00:00Z', 30000);
   /* Asked for a day it has no bulletin for yet, it hands back the latest one. */
   const b = (j && j.bulletins) || [];
   if(!b.length || !b.every(x=>String(x.validTime && x.validTime.endTime || '').slice(0,10) === date)) return new Map();
@@ -286,11 +330,12 @@ async function slfDetails(date){
   return m;
 }
 async function eawsDetails(id, date){
+  const none = new Map();
   for(const base of [EAWS_STATIC + 'eaws_bulletins/' + date + '/', EAWS_STATIC + date + '/']){
-    try { return caamlDetails(await fetchJson(base + date + '-' + id + '.json', 30000)); }
-    catch(e){ /* not there, or not published */ }
+    try { return caamlDetails(await fetchSaved(base + date + '-' + id + '.json', 30000)); }
+    catch(e){ if(!isMissing(e)) none.failed = true; }
   }
-  return new Map();
+  return none;
 }
 const detailCache = new Map(), detailNow = new Map();   // promises, and what has arrived
 function loadDetails(id, date){
@@ -298,12 +343,27 @@ function loadDetails(id, date){
   if(!detailCache.has(key)){
     let p;
     if(id === 'NO') p = varsomDetails(date).then(m=>m.size ? m : eawsDetails('NO', date)).catch(()=>eawsDetails('NO', date));
-    else if(id === 'CH') p = slfDetails(date).catch(()=>new Map());
+    else if(id === 'CH') p = slfDetails(date).catch(()=>Object.assign(new Map(), {failed:true}));
     else p = eawsDetails(id, date);
-    p = p.catch(()=>new Map()).then(m=>{ detailNow.set(key, m); return m; });
+    p = p.catch(()=>Object.assign(new Map(), {failed:true})).then(m=>{
+      if(m.failed) detailCache.delete(key); else detailNow.set(key, m);
+      return m;
+    });
     detailCache.set(key, p);
   }
   return detailCache.get(key);
+}
+/* Forget what is in memory, so the next question goes to the server again. */
+function forgetForecasts(){ ratingCache.clear(); detailCache.clear(); fcTiles.clear(); }
+/* Fetch Norway's forecast for today and tomorrow onto the device, for a saved
+   area. Gives the time it was fetched, or null if it did not work. */
+async function saveForecast(){
+  const days = [TODAY, addDays(TODAY, 1)];
+  ratingCache.delete('NO|' + days[0]); ratingCache.delete('NO|' + days[1]);
+  detailCache.delete('NO|' + days[0]); detailCache.delete('NO|' + days[1]);
+  const got = await Promise.all([loadRegions('NO'), loadDetails('NO', days[0]), loadRatings('NO', days[0]),
+    loadDetails('NO', days[1]), loadRatings('NO', days[1]), loadNames()]).catch(()=>null);
+  return got && !got[1].failed && got[1].size && !got[1].savedAt ? Date.now() : null;
 }
 /* What the readout and the map ask about a region: which level counts here,
    and which problems this slope sits in. */
